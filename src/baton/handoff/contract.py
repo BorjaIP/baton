@@ -19,9 +19,10 @@ TYPES = {
     "cost": (float, int, type(None)),
     "currency": (str, type(None)),
     "model": (str, type(None)),
+    "handoff_from": (str, type(None)),
 }
 
-REQUIRED = tuple(TYPES)
+REQUIRED = tuple(key for key in TYPES if key != "handoff_from")
 
 
 def metadata(run) -> dict:
@@ -40,6 +41,7 @@ def metadata(run) -> dict:
         "cost": usage.get("cost"),
         "currency": usage.get("currency"),
         "model": run.model,
+        "handoff_from": run.handoff_from,
     }
 
 
@@ -50,7 +52,7 @@ def check(data: dict) -> dict:
     if data["schema"] != SCHEMA:
         raise ValueError(f"unknown handoff schema: {data['schema']}")
     for key, expected in TYPES.items():
-        if not isinstance(data[key], expected):
+        if key in data and not isinstance(data[key], expected):
             raise ValueError(f"{key} is {type(data[key]).__name__}")
     return data
 

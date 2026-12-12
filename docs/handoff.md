@@ -10,18 +10,17 @@ with a JSON parser and no dependency:
 
 ```
 ---
-{"agent":"claude","cost":0.0267,"created":"2026-12-12T10:55:08Z","currency":"USD","cwd":"/tmp/app",
- "exit":0,"kind":"ok","model":"claude-sonnet-5-5","run":"20261212T105508-claude","schema":"baton.handoff/v1",
- "session":"baton","tokens_size":1000000,"tokens_used":15178}
+{"agent": "claude", "cost": 0.0260444, "created": "2026-12-12T10:37:39Z", "currency": "USD", "cwd": "/tmp/bt-c1", "exit": 0, "kind": "ok", "model": "claude-sonnet-5-5", "run": "20261212T113728-claude", "schema": "baton.handoff/v1", "session": "baton", "tokens_size": 1000000, "tokens_used": 15215}
 ---
 
 # Handoff
 ```
 
 The schema is published in [`handoff.schema.json`](handoff.schema.json); the code that writes it lives
-in `src/baton/handoff/contract.py`, and a test fails if the two disagree. Twelve fields, all flat:
-`schema`, `created`, `agent`, `session`, `run`, `kind`, `exit`, `cwd`, `tokens_used`, `tokens_size`,
-`cost`, `currency`, `model`.
+in `src/baton/handoff/contract.py`, and a test fails if the two disagree. Thirteen required fields,
+all flat: `schema`, `created`, `agent`, `session`, `run`, `kind`, `exit`, `cwd`, `tokens_used`,
+`tokens_size`, `cost`, `currency`, `model`. One optional field, `handoff_from`, names the run this one
+took over from; a document written before it existed still validates.
 
 A consumer reads the frontmatter, decides whether the run is worth continuing (`kind`), and then
 reads the body. A producer adds a field only by bumping the schema to `/v2`; `/v1` readers ignore

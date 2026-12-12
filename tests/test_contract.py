@@ -24,6 +24,15 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(text.startswith("---\n{"))
         self.assertEqual(contract.parse(text)["agent"], "claude")
 
+    def test_older_document_without_handoff_from_still_parses(self):
+        data = contract.metadata(run())
+        data.pop("handoff_from", None)
+        self.assertEqual(contract.parse(contract.render(data))["agent"], "claude")
+
+    def test_wrong_type_is_refused(self):
+        with self.assertRaises(ValueError):
+            contract.check(dict(contract.metadata(run()), exit="zero"))
+
     def test_missing_field_is_refused(self):
         data = contract.metadata(run())
         data.pop("cwd")
