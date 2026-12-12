@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from baton.agents import Acpx, AcpxMissing
-from baton.runs import RunStore, Runner
+from baton.runs import CwdMissing, RunStore, Runner
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -48,6 +48,12 @@ class RunnerTest(unittest.TestCase):
 
     def test_a_failed_run_is_marked_failed(self):
         self.assertTrue(self.runner().start("claude", "do it", cwd=str(self.tmp)).failed)
+
+    def test_a_missing_directory_is_a_clean_error(self):
+        with self.assertRaises(CwdMissing) as raised:
+            self.runner().start("claude", "do it", cwd=str(self.tmp / "gone"))
+        self.assertIn("no such directory", str(raised.exception))
+        self.assertFalse((self.store.home / "runs").exists())
 
     def test_missing_binary_is_a_clean_error(self):
         os.environ["BATON_ACPX"] = str(self.tmp / "nope")

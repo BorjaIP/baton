@@ -9,7 +9,7 @@ from pathlib import Path
 from . import VERSION
 from .agents import Acpx, AcpxMissing
 from .handoff import Brief, SessionArchive
-from .runs import Runner, RunStore
+from .runs import CwdMissing, Runner, RunStore
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -61,7 +61,7 @@ def _run(args) -> int:
             model=args.model,
             approve=None if args.no_approve else "--approve-all",
         )
-    except AcpxMissing as missing:
+    except (AcpxMissing, CwdMissing) as missing:
         print(f"baton: {missing}", file=sys.stderr)
         return 1
     if args.json:

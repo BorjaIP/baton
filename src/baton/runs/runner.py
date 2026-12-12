@@ -10,6 +10,10 @@ from .run import Run
 from .store import RunStore
 
 
+class CwdMissing(RuntimeError):
+    pass
+
+
 class Runner:
     def __init__(self, acpx: Acpx | None = None, store: RunStore | None = None) -> None:
         self.acpx = acpx or Acpx()
@@ -25,11 +29,14 @@ class Runner:
         model: str | None = None,
         approve: str | None = "--approve-all",
     ) -> Run:
+        target = Path(cwd)
+        if not target.is_dir():
+            raise CwdMissing(f"no such directory: {cwd}")
         run = Run(
             id=self.store.new_id(agent),
             agent=agent,
             session=session,
-            cwd=str(Path(cwd).resolve()),
+            cwd=str(target.resolve()),
             prompt=prompt,
             model=model,
             started=time.time(),
