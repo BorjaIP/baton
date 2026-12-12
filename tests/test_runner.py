@@ -1,92 +1,59 @@
-import json
 import os
+import shutil
 import stat
 import tempfile
 import unittest
 from pathlib import Path
 
-from baton import errors, runner
+from baton.agents import Acpx, AcpxMissing
+from baton.runs import RunStore, Runner
 
-FAKE = '''#!/usr/bin/env python3
-import json, os, shutil, sys
-args = sys.argv[1:]
-if "sessions" in args and "export" in args:
-    shutil.copyfile(os.environ["BATON_FAKE_ARCHIVE"], args[args.index("--output") + 1])
-    print("exported")
-    sys.exit(0)
-if "sessions" in args:
-    print("ok")
-    sys.exit(0)
-print(json.dumps({"jsonrpc": "2.0", "method": "session/update", "params": {"update": {
-    "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "done"}}}}))
-print(json.dumps({"jsonrpc": "2.0", "method": "session/update", "params": {"update": {
-    "sessionUpdate": "usage_update", "used": 17854, "size": 1000000,
-    "cost": {"amount": 0.02, "currency": "USD"},
-    "_meta": {"_claude/model": "claude-sonnet"}}}}))
-sys.stderr.write("[acpx] error: usage limit reached\\n")
-sys.exit(1)
-'''
-
-
-class ClassifyTest(unittest.TestCase):
-    def test_ok(self):
-        self.assertEqual(errors.classify(0, "")[0], "ok")
-
-    def test_quota_beats_generic_error(self):
-        kind, reason = errors.classify(1, "[acpx] error: usage limit reached for this account")
-        self.assertEqual(kind, "quota")
-        self.assertIn("usage limit", reason)
-
-    def test_auth(self):
-        self.assertEqual(errors.classify(1, "RUNTIME AUTH_REQUIRED")[0], "auth")
-
-    def test_timeout(self):
-        self.assertEqual(errors.classify(3, "")[0], "timeout")
-
-    def test_plain_error(self):
-        self.assertEqual(errors.classify(1, "boom")[0], "error")
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 class RunnerTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.home = Path(self.tmp) / "home"
-        self.script = Path(self.tmp) / "fake-acpx"
-        self.script.write_text(FAKE)
+        self.tmp = Path(tempfile.mkdtemp())
+        self.script = self.tmp / "fake-acpx"
+        shutil.copyfile(FIXTURES / "fake_acpx.py", self.script)
         self.script.chmod(self.script.stat().st_mode | stat.S_IEXEC)
-        self.archive = Path(self.tmp) / "session.json"
-        self.archive.write_text(json.dumps({"format_version": 1, "history": []}))
         os.environ["BATON_ACPX"] = str(self.script)
-        os.environ["BATON_HOME"] = str(self.home)
-        os.environ["BATON_FAKE_ARCHIVE"] = str(self.archive)
+        os.environ["BATON_FAKE_ARCHIVE"] = str(FIXTURES / "session.json")
+        self.store = RunStore(home=self.tmp / "home")
 
     def tearDown(self):
-        for key in ("BATON_ACPX", "BATON_HOME", "BATON_FAKE_ARCHIVE"):
-            os.environ.pop(key, None)
+        os.environ.pop("BATON_ACPX", None)
+        os.environ.pop("BATON_FAKE_ARCHIVE", None)
 
-    def test_run_records_usage_and_failure(self):
-        payload = runner.run("claude", "do it", cwd=self.tmp)
-        self.assertEqual(payload["rc"], 1)
-        self.assertEqual(payload["kind"], "quota")
-        self.assertEqual(payload["usage"]["used"], 17854)
-        self.assertEqual(payload["model"], "claude-sonnet")
-        self.assertEqual(payload["answer"], "done")
-        record = self.home / "runs" / payload["id"] / "run.json"
-        self.assertTrue(record.exists())
-        self.assertEqual(json.loads(record.read_text())["agent"], "claude")
+    def runner(self) -> Runner:
+        return Runner(acpx=Acpx(), store=self.store)
 
-    def test_run_ensures_the_session_first(self):
-        calls = Path(self.tmp) / "calls.log"
-        script = Path(self.tmp) / "logging-acpx"
-        script.write_text(
-            "#!/bin/sh\n"
-            f'echo "$@" >> {calls}\n'
-            "exit 0\n"
-        )
+    def test_records_failure_usage_answer_and_model(self):
+        run = self.runner().start("claude", "do it", cwd=str(self.tmp))
+        self.assertEqual(run.rc, 1)
+        self.assertEqual(run.kind, "quota")
+        self.assertEqual(run.answer, "done")
+        self.assertEqual(run.usage["used"], 17854)
+        self.assertEqual(run.model, "claude-sonnet")
+        self.assertTrue((self.store.dir(run.id) / "run.json").exists())
+
+    def test_ensures_the_session_before_prompting(self):
+        calls = self.tmp / "calls.log"
+        script = self.tmp / "logging-acpx"
+        script.write_text("#!/bin/sh\n" + f'echo "$@" >> {calls}\n' + "exit 0\n")
         script.chmod(script.stat().st_mode | stat.S_IEXEC)
         os.environ["BATON_ACPX"] = str(script)
-        runner.run("claude", "do it", cwd=self.tmp, session="probe")
+        self.runner().start("claude", "do it", cwd=str(self.tmp), session="probe")
         self.assertIn("sessions ensure --name probe", calls.read_text())
+
+    def test_a_failed_run_is_marked_failed(self):
+        self.assertTrue(self.runner().start("claude", "do it", cwd=str(self.tmp)).failed)
+
+    def test_missing_binary_is_a_clean_error(self):
+        os.environ["BATON_ACPX"] = str(self.tmp / "nope")
+        with self.assertRaises(AcpxMissing) as raised:
+            self.runner().start("claude", "do it", cwd=str(self.tmp))
+        self.assertIn("not on PATH", str(raised.exception))
 
 
 if __name__ == "__main__":

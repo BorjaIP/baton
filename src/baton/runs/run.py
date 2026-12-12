@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+
+@dataclass
+class Run:
+    id: str
+    agent: str
+    session: str
+    cwd: str
+    prompt: str
+    started: float
+    ended: float = 0.0
+    rc: int = 0
+    kind: str = "ok"
+    reason: str | None = None
+    model: str | None = None
+    answer: str | None = None
+    usage: dict = field(default_factory=dict)
+
+    @property
+    def failed(self) -> bool:
+        return self.rc != 0
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    def save(self, path: Path) -> None:
+        path.write_text(json.dumps(self.to_dict(), indent=2, ensure_ascii=False) + "\n")
+
+    @classmethod
+    def load(cls, path: Path) -> "Run":
+        return cls(**json.loads(path.read_text()))

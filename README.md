@@ -50,10 +50,17 @@ hermes plugins install BorjaIP/baton#hermes
 ## Layout
 
 ```
-src/baton/     the library and the CLI
-hermes/        the plugin: three tools, no logic of its own
-tests/         the handoff builder and the failure classifier, no acpx needed
+src/baton/agents/    the acpx client: one class, one binary, no knowledge of runs
+src/baton/runs/      the run record, its store and the runner that fills it
+src/baton/handoff/   the session archive and the document built from it
+src/baton/protocol.py  what one ACP message means, shared by the archive and the stream
+src/baton/cli.py     wiring only: argparse in, services out
+hermes/              the plugin: three tools, no logic of its own
+tests/               failures, store, runner, brief and the layout rules
 ```
+
+Each folder answers one word of the product: an agent, a run, a handoff. Nothing crosses sideways,
+so the only file that knows `acpx` exists is `agents/acpx.py`.
 
 ## License
 

@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .. import protocol
+
+
+class Events:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.messages = self._read()
+
+    def _read(self) -> list[dict]:
+        if not self.path.exists():
+            return []
+        messages = []
+        for line in self.path.read_text(errors="replace").splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                messages.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+        return messages
+
+    def answer(self) -> str | None:
+        chunks = [text for text in map(protocol.agent_text, self.messages) if text]
+        joined = "".join(chunks).strip()
+        return joined or None
+
+    def usage(self) -> dict:
+        merged: dict = {}
+        for data in map(protocol.usage, self.messages):
+            if data:
+                merged.update({key: value for key, value in data.items() if value is not None})
+        return merged
+
+    def tool_titles(self) -> list[str]:
+        titles: list[str] = []
+        for title in map(protocol.tool_title, self.messages):
+            if title and title not in titles:
+                titles.append(title)
+        return titles
+
+    def touched_paths(self) -> list[str]:
+        paths: list[str] = []
+        for found in map(protocol.touched_paths, self.messages):
+            for path in found:
+                if path not in paths:
+                    paths.append(path)
+        return paths

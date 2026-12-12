@@ -9,7 +9,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from .src_bridge import store  # noqa: E402
 from . import api  # noqa: E402
 
 TOOLSET = "baton"
@@ -36,7 +35,7 @@ _RUN_SCHEMA = {
 
 _STATUS_SCHEMA = {
     "name": "baton_status",
-    "description": "What the last baton run did: agent, exit code, kind of failure, tokens, cwd.",
+    "description": "What the last baton run did: agent, exit code, kind of failure, usage, model, cwd.",
     "parameters": {
         "type": "object",
         "properties": {"run": {"type": "string", "description": "Run id. Defaults to the newest."}},
@@ -63,50 +62,29 @@ _HANDOFF_SCHEMA = {
 
 
 def register(ctx) -> None:
-    def handle_run(args):
-        try:
-            payload = api.run(
-                str(args.get("agent") or ""),
-                str(args.get("prompt") or ""),
-                cwd=str(args.get("cwd") or "."),
-                session=str(args.get("session") or "baton"),
-                timeout=args.get("timeout"),
-            )
-        except SystemExit as exc:
-            return json.dumps({"ok": False, "error": str(exc)})
-        except Exception as exc:
-            return json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
-        return json.dumps({"ok": payload["rc"] == 0, "run": payload})
-
-    def handle_status(args):
-        try:
-            run_id, payload = store.load_run(args.get("run"))
-        except SystemExit as exc:
-            return json.dumps({"ok": False, "error": str(exc)})
-        except Exception as exc:
-            return json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
-        return json.dumps({"ok": True, "run": dict(payload, id=run_id)})
-
-    def handle_handoff(args):
-        try:
-            payload = api.handoff_to(
-                str(args.get("to") or ""),
-                run_id=args.get("run"),
-                next_step=args.get("next"),
-                no_launch=bool(args.get("no_launch")),
-            )
-        except SystemExit as exc:
-            return json.dumps({"ok": False, "error": str(exc)})
-        except Exception as exc:
-            return json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
-        return json.dumps({"ok": payload["rc"] == 0, "run": payload})
-
     ctx.register_tool(name="baton_run", toolset=TOOLSET, schema=_RUN_SCHEMA,
-                      handler=handle_run, description=_RUN_SCHEMA["description"])
+                      handler=lambda args: _reply(lambda: api.run(
+                          str(args.get("agent") or ""), str(args.get("prompt") or ""),
+                          cwd=str(args.get("cwd") or "."), session=str(args.get("session") or "baton"),
+                          timeout=args.get("timeout"))),
+                      description=_RUN_SCHEMA["description"])
     ctx.register_tool(name="baton_status", toolset=TOOLSET, schema=_STATUS_SCHEMA,
-                      handler=handle_status, description=_STATUS_SCHEMA["description"])
+                      handler=lambda args: _reply(lambda: api.status(args.get("run"))),
+                      description=_STATUS_SCHEMA["description"])
     ctx.register_tool(name="baton_handoff", toolset=TOOLSET, schema=_HANDOFF_SCHEMA,
-                      handler=handle_handoff, description=_HANDOFF_SCHEMA["description"])
+                      handler=lambda args: _reply(lambda: api.handoff_to(
+                          str(args.get("to") or ""), run_id=args.get("run"),
+                          next_step=args.get("next"), no_launch=bool(args.get("no_launch")))),
+                      description=_HANDOFF_SCHEMA["description"])
+
+
+def _reply(work) -> str:
+    try:
+        return json.dumps({"ok": True, "run": work()})
+    except SystemExit as stopped:
+        return json.dumps({"ok": False, "error": str(stopped)})
+    except Exception as fault:
+        return json.dumps({"ok": False, "error": f"{type(fault).__name__}: {fault}"})
 
 
 __all__ = ["register"]

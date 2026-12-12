@@ -1,29 +1,34 @@
 from __future__ import annotations
 
-from pathlib import Path
-
-from .src_bridge import acpx, runner, store
-from baton.handoff import build, load
+from .src_bridge import Acpx, Brief, Runner, RunStore, SessionArchive
 
 
-def run(agent: str, prompt: str, cwd: str = ".", session: str = "baton", timeout=None) -> dict:
-    return runner.run(agent, prompt, cwd=cwd, session=session, timeout=timeout)
+def run(agent: str, prompt: str, cwd: str = ".", session: str = "baton", timeout=None):
+    return Runner().start(agent, prompt, cwd=cwd, session=session, timeout=timeout)
 
 
-def handoff_to(to: str, run_id: str | None = None, next_step: str | None = None, no_launch: bool = False) -> dict:
-    resolved, payload = store.load_run(run_id)
-    directory = store.run_dir(resolved)
-    acpx.close_session(payload["agent"], payload["cwd"], payload["session"])
+def handoff_to(to: str, run_id: str | None = None, next_step: str | None = None, no_launch: bool = False):
+    store = RunStore()
+    resolved, run = store.load(run_id)
+    directory = store.dir(resolved)
+    acpx = Acpx()
+    acpx.close(run.agent, run.cwd, run.session)
     archive_path = directory / "session.json"
-    acpx.export_session(payload["agent"], payload["cwd"], payload["session"], archive_path)
-    brief = build(load(archive_path), payload, next_step)
-    (directory / "HANDOFF.md").write_text(brief)
+    acpx.export(run.agent, run.cwd, run.session, archive_path)
+    brief = Brief(SessionArchive.from_file(archive_path), run, next_step)
+    brief_path = directory / "HANDOFF.md"
+    brief_path.write_text(brief.text())
     if no_launch:
-        return dict(payload, handoff=str(directory / "HANDOFF.md"), launched=False)
-    return runner.run(to, brief + "\nRead the handoff above and continue the task.",
-                      cwd=payload["cwd"], session=f"{to}-handoff")
+        return dict(run.to_dict(), handoff=str(brief_path), launched=False)
+    next_run = Runner().start(
+        to,
+        brief_path.read_text() + "\nRead the handoff above and continue the task.",
+        cwd=run.cwd,
+        session=f"{to}-handoff",
+    )
+    return next_run.to_dict()
 
 
 def status(run_id: str | None = None) -> dict:
-    resolved, payload = store.load_run(run_id)
-    return dict(payload, id=resolved)
+    resolved, run = RunStore().load(run_id)
+    return dict(run.to_dict(), id=resolved)
