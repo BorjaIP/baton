@@ -37,7 +37,9 @@ the next agent with it. `--no-launch` writes the handoff and stops before starti
 ## What the handoff holds
 
 `Working on`, `State`, `Pointers`, `Tools used`, `Next`. Everything in it comes from the exported
-session and git, so it is the same document every time and no model has to write it.
+session and git, so it is the same document every time and no model has to write it. The contract,
+and why ACP cannot carry a session across vendors, is in [`docs/handoff.md`](docs/handoff.md); a real
+one is in [`examples/HANDOFF.md`](examples/HANDOFF.md).
 
 ## Hermes
 
@@ -55,7 +57,9 @@ src/baton/runs/      the run record, its store and the runner that fills it
 src/baton/handoff/   the session archive and the document built from it
 src/baton/protocol.py  what one ACP message means, shared by the archive and the stream
 src/baton/cli.py     wiring only: argparse in, services out
-hermes/              the plugin: three tools, no logic of its own
+hermes/              the plugin: three tools, no logic of its own, plus plugin.json for other hosts
+docs/                the handoff contract, and the standards it was measured against
+examples/            a real HANDOFF.md, empty sections included
 tests/               failures, store, runner, brief and the layout rules
 ```
 

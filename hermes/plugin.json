@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "baton",
+  "version": "2.0.0",
+  "description": "Run a coding agent through acpx, record what happened, and hand the session to another harness when it dies.",
+  "author": {
+    "name": "Borja Irigoyen",
+    "url": "https://github.com/BorjaIP"
+  },
+  "homepage": "https://github.com/BorjaIP/baton",
+  "repository": "https://github.com/BorjaIP/baton",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "acp",
+    "handoff",
+    "acpx",
+    "harness"
+  ],
+  "extensions": {
+    "dev.borjaip.baton": {
+      "runtime": "python",
+      "manifest": "plugin.yaml",
+      "tools": [
+        "baton_run",
+        "baton_status",
+        "baton_handoff"
+      ]
+    }
+  }
+}
