@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -121,6 +122,7 @@ def _hop(args) -> int:
         session=f"{args.to}-handoff",
         approve="--approve-all",
     )
+    shutil.copyfile(brief_path, store.run_dir(payload["id"]) / "HANDOFF.md")
     print(f"baton: {payload['id']} · {payload['agent']} · {payload['kind']} (exit {payload['rc']})")
     return int(payload["rc"])
 
