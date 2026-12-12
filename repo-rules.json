@@ -1,0 +1,20 @@
+{
+  "forbid": [
+    {
+      "from": "src/baton/agents",
+      "to": "src/baton/runs"
+    },
+    {
+      "from": "src/baton/agents",
+      "to": "src/baton/handoff"
+    },
+    {
+      "from": "src/baton/runs",
+      "to": "src/baton/handoff"
+    },
+    {
+      "from": "src/baton/handoff",
+      "to": "src/baton/agents"
+    }
+  ]
+}

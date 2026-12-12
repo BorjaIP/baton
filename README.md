@@ -60,7 +60,13 @@ tests/               failures, store, runner, brief and the layout rules
 ```
 
 Each folder answers one word of the product: an agent, a run, a handoff. Nothing crosses sideways,
-so the only file that knows `acpx` exists is `agents/acpx.py`.
+so the only file that knows `acpx` exists is `agents/acpx.py`. `repo-rules.json` says which folders
+may not import each other and `tests/test_layout.py` makes the import fail, along with the 300-line
+cap and the comment ban:
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
 
 ## License
 
