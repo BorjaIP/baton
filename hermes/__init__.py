@@ -43,8 +43,8 @@ _STATUS_SCHEMA = {
     },
 }
 
-_HOP_SCHEMA = {
-    "name": "baton_hop",
+_HANDOFF_SCHEMA = {
+    "name": "baton_handoff",
     "description": (
         "Export a dead run's session, write HANDOFF.md from it and continue on another agent. "
         "Use dry_run to see the handoff without starting anything."
@@ -87,9 +87,9 @@ def register(ctx) -> None:
             return json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
         return json.dumps({"ok": True, "run": dict(payload, id=run_id)})
 
-    def handle_hop(args):
+    def handle_handoff(args):
         try:
-            payload = api.hop(
+            payload = api.handoff_to(
                 str(args.get("to") or ""),
                 run_id=args.get("run"),
                 next_step=args.get("next"),
@@ -105,8 +105,8 @@ def register(ctx) -> None:
                       handler=handle_run, description=_RUN_SCHEMA["description"])
     ctx.register_tool(name="baton_status", toolset=TOOLSET, schema=_STATUS_SCHEMA,
                       handler=handle_status, description=_STATUS_SCHEMA["description"])
-    ctx.register_tool(name="baton_hop", toolset=TOOLSET, schema=_HOP_SCHEMA,
-                      handler=handle_hop, description=_HOP_SCHEMA["description"])
+    ctx.register_tool(name="baton_handoff", toolset=TOOLSET, schema=_HANDOFF_SCHEMA,
+                      handler=handle_handoff, description=_HANDOFF_SCHEMA["description"])
 
 
 __all__ = ["register"]

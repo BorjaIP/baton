@@ -2,20 +2,21 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .src_bridge import acpx, handoff, runner, store
+from .src_bridge import acpx, runner, store
+from baton.handoff import build, load
 
 
 def run(agent: str, prompt: str, cwd: str = ".", session: str = "baton", timeout=None) -> dict:
     return runner.run(agent, prompt, cwd=cwd, session=session, timeout=timeout)
 
 
-def hop(to: str, run_id: str | None = None, next_step: str | None = None, dry_run: bool = False) -> dict:
+def handoff_to(to: str, run_id: str | None = None, next_step: str | None = None, dry_run: bool = False) -> dict:
     resolved, payload = store.load_run(run_id)
     directory = store.run_dir(resolved)
     acpx.close_session(payload["agent"], payload["cwd"], payload["session"])
     archive_path = directory / "session.json"
     acpx.export_session(payload["agent"], payload["cwd"], payload["session"], archive_path)
-    brief = handoff.build(handoff.load(archive_path), payload, next_step)
+    brief = build(load(archive_path), payload, next_step)
     (directory / "HANDOFF.md").write_text(brief)
     if dry_run:
         return dict(payload, handoff=str(directory / "HANDOFF.md"), dry_run=True)

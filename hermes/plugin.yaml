@@ -8,6 +8,6 @@ manifest_version: 2
 provides_tools:
   - baton_run
   - baton_status
-  - baton_hop
+  - baton_handoff
 provides_hooks: []
 tags: [agents, acpx, handoff, orchestration]

@@ -29,19 +29,19 @@ def main(argv: list[str] | None = None) -> int:
     status_cmd.add_argument("--run")
     status_cmd.add_argument("--json", action="store_true")
 
-    hop_cmd = sub.add_parser("hop", help="export the dead session and continue on another agent")
-    hop_cmd.add_argument("--run")
-    hop_cmd.add_argument("--to", required=True)
-    hop_cmd.add_argument("--next", help="what the next agent should do first")
-    hop_cmd.add_argument("--dry-run", action="store_true")
-    hop_cmd.add_argument("--force", action="store_true")
+    handoff_cmd = sub.add_parser("handoff", help="export the dead session and continue on another agent")
+    handoff_cmd.add_argument("--run")
+    handoff_cmd.add_argument("--to", required=True)
+    handoff_cmd.add_argument("--next", help="what the next agent should do first")
+    handoff_cmd.add_argument("--dry-run", action="store_true")
+    handoff_cmd.add_argument("--force", action="store_true")
 
     args = parser.parse_args(argv)
     if args.command == "run":
         return _run(args)
     if args.command == "status":
         return _status(args)
-    return _hop(args)
+    return _handoff(args)
 
 
 def _run(args) -> int:
@@ -96,7 +96,7 @@ def _status(args) -> int:
     return 0
 
 
-def _hop(args) -> int:
+def _handoff(args) -> int:
     run_id, payload = store.load_run(args.run)
     if payload.get("rc") == 0 and not args.force:
         print("baton: that run succeeded; pass --force to hand it off anyway", file=sys.stderr)

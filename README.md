@@ -25,13 +25,13 @@ pipx install git+https://github.com/BorjaIP/baton
 ```bash
 baton run claude --text "fix the failing parser test" --cwd ~/repos/app
 baton status
-baton hop --to codex --next "run the test suite first"
+baton handoff --to codex --next "run the test suite first"
 ```
 
 `baton run` exits with the agent's exit code, so a script can branch on it. `baton status` says
 what happened: `ok`, `quota`, `auth`, `timeout`, `permission-denied`, `interrupted` or `error`.
 
-`baton hop` closes the acpx session, exports it, writes `HANDOFF.md` from the archive and starts
+`baton handoff` closes the acpx session, exports it, writes `HANDOFF.md` from the archive and starts
 the next agent with it. `--dry-run` writes the handoff and stops.
 
 ## What the handoff holds
@@ -41,7 +41,7 @@ session and git, so it is the same document every time and no model has to write
 
 ## Hermes
 
-The `hermes/` folder is a plugin with three tools: `baton_run`, `baton_status`, `baton_hop`.
+The `hermes/` folder is a plugin with three tools: `baton_run`, `baton_status`, `baton_handoff`.
 
 ```bash
 hermes plugins install BorjaIP/baton#hermes
