@@ -32,7 +32,7 @@ baton handoff --to codex --next "run the test suite first"
 what happened: `ok`, `quota`, `auth`, `timeout`, `permission-denied`, `interrupted` or `error`.
 
 `baton handoff` closes the acpx session, exports it, writes `HANDOFF.md` from the archive and starts
-the next agent with it. `--dry-run` writes the handoff and stops.
+the next agent with it. `--no-launch` writes the handoff and stops before starting the next agent.
 
 ## What the handoff holds
 

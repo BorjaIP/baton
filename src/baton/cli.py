@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     handoff_cmd.add_argument("--run")
     handoff_cmd.add_argument("--to", required=True)
     handoff_cmd.add_argument("--next", help="what the next agent should do first")
-    handoff_cmd.add_argument("--dry-run", action="store_true")
+    handoff_cmd.add_argument("--no-launch", action="store_true", help="stop after writing the handoff")
     handoff_cmd.add_argument("--force", action="store_true")
 
     args = parser.parse_args(argv)
@@ -112,8 +112,8 @@ def _handoff(args) -> int:
     brief_path = directory / "HANDOFF.md"
     brief_path.write_text(brief)
     print(brief_path)
-    if args.dry_run:
-        print(f"baton: would run {args.to} with {brief_path}")
+    if args.no_launch:
+        print(f"baton: handoff written, {args.to} not started")
         return 0
     payload = runner.run(
         args.to,

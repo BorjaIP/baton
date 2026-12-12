@@ -47,7 +47,7 @@ _HANDOFF_SCHEMA = {
     "name": "baton_handoff",
     "description": (
         "Export a dead run's session, write HANDOFF.md from it and continue on another agent. "
-        "Use dry_run to see the handoff without starting anything."
+        "Use no_launch to write the handoff without starting anything."
     ),
     "parameters": {
         "type": "object",
@@ -55,7 +55,7 @@ _HANDOFF_SCHEMA = {
             "to": {"type": "string", "description": "Agent that continues, for example pi or codex."},
             "run": {"type": "string", "description": "Run id. Defaults to the newest."},
             "next": {"type": "string", "description": "What the next agent should do first."},
-            "dry_run": {"type": "boolean", "description": "Write the handoff and stop."},
+            "no_launch": {"type": "boolean", "description": "Write the handoff and stop before starting the agent."},
         },
         "required": ["to"],
     },
@@ -93,7 +93,7 @@ def register(ctx) -> None:
                 str(args.get("to") or ""),
                 run_id=args.get("run"),
                 next_step=args.get("next"),
-                dry_run=bool(args.get("dry_run")),
+                no_launch=bool(args.get("no_launch")),
             )
         except SystemExit as exc:
             return json.dumps({"ok": False, "error": str(exc)})
