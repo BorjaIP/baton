@@ -1,0 +1,44 @@
+{
+  "format_version": 1,
+  "history": [
+    {
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "sessionId": "s1",
+        "prompt": [
+          {
+            "type": "text",
+            "text": "refactor the parser"
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "update": {
+          "sessionUpdate": "tool_call",
+          "title": "Edit src/parser.py",
+          "rawInput": {
+            "file_path": "/repo/src/parser.py"
+          }
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "I split the tokenizer out."
+          }
+        }
+      }
+    }
+  ]
+}

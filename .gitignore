@@ -1,12 +1,7 @@
-# Local AI runtime state
+__pycache__/
+*.pyc
+.pytest_cache/
 .atl/
-
-# Local planning/design docs (not part of the repository)
-DESIGN.md
-openspec/
-
-# Windows metadata copied into WSL
-*:Zone.Identifier
-
-# CodeGraph local index
 .codegraph/
+__pycache__/
+*.pyc

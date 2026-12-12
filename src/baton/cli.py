@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import VERSION, acpx, handoff, runner, store
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="baton", description="Run a coding agent, hand it off when it dies.")
+    parser.add_argument("--version", action="version", version=f"baton {VERSION}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run_cmd = sub.add_parser("run", help="start a prompt on an agent through acpx")
+    run_cmd.add_argument("agent")
+    run_cmd.add_argument("--task", help="file with the prompt; defaults to stdin")
+    run_cmd.add_argument("--text", help="prompt inline")
+    run_cmd.add_argument("--cwd", default=".")
+    run_cmd.add_argument("--session", default="baton")
+    run_cmd.add_argument("--timeout", type=float)
+    run_cmd.add_argument("--model")
+    run_cmd.add_argument("--no-approve", action="store_true")
+    run_cmd.add_argument("--json", action="store_true")
+
+    status_cmd = sub.add_parser("status", help="what the last run did")
+    status_cmd.add_argument("--run")
+    status_cmd.add_argument("--json", action="store_true")
+
+    hop_cmd = sub.add_parser("hop", help="export the dead session and continue on another agent")
+    hop_cmd.add_argument("--run")
+    hop_cmd.add_argument("--to", required=True)
+    hop_cmd.add_argument("--next", help="what the next agent should do first")
+    hop_cmd.add_argument("--dry-run", action="store_true")
+    hop_cmd.add_argument("--force", action="store_true")
+
+    sub.add_parser("agents", help="agent names the installed acpx knows")
+
+    args = parser.parse_args(argv)
+    if args.command == "run":
+        return _run(args)
+    if args.command == "status":
+        return _status(args)
+    if args.command == "hop":
+        return _hop(args)
+    return _agents(args)
+
+
+def _run(args) -> int:
+    prompt = args.text or ""
+    if args.task:
+        prompt = Path(args.task).read_text()
+    if not prompt:
+        prompt = sys.stdin.read()
+    if not prompt.strip():
+        print("baton: empty prompt", file=sys.stderr)
+        return 2
+    payload = runner.run(
+        args.agent,
+        prompt,
+        cwd=args.cwd,
+        session=args.session,
+        timeout=args.timeout,
+        model=args.model,
+        approve=None if args.no_approve else "--approve-all",
+    )
+    if args.json:
+        print(json.dumps(payload))
+    else:
+        print(f"baton: {payload['id']} · {payload['agent']} · {payload['kind']} (exit {payload['rc']})")
+        if payload["reason"]:
+            print(f"baton: {payload['reason']}")
+    return int(payload["rc"])
+
+
+def _status(args) -> int:
+    run_id, payload = store.load_run(args.run)
+    payload = dict(payload, id=run_id)
+    if args.json:
+        print(json.dumps(payload))
+        return 0
+    print(f"run      {run_id}")
+    print(f"agent    {payload['agent']} · session {payload['session']}")
+    print(f"cwd      {payload['cwd']}")
+    print(f"result   {payload['kind']} (exit {payload['rc']})")
+    if payload.get("reason"):
+        print(f"reason   {payload['reason']}")
+    tokens = payload.get("tokens") or {}
+    if tokens:
+        print(f"tokens   in {tokens.get('input', 0)} · out {tokens.get('output', 0)}")
+    return 0
+
+
+def _hop(args) -> int:
+    run_id, payload = store.load_run(args.run)
+    if payload.get("rc") == 0 and not args.force:
+        print("baton: that run succeeded; pass --force to hand it off anyway", file=sys.stderr)
+        return 2
+    directory = store.run_dir(run_id)
+    acpx.close_session(payload["agent"], payload["cwd"], payload["session"])
+    archive_path = directory / "session.json"
+    exported = acpx.export_session(payload["agent"], payload["cwd"], payload["session"], archive_path)
+    if exported.returncode != 0:
+        print(f"baton: export failed (exit {exported.returncode}) {exported.stderr.strip()[:300]}", file=sys.stderr)
+        return 1
+    brief = handoff.build(handoff.load(archive_path), payload, args.next)
+    brief_path = directory / "HANDOFF.md"
+    brief_path.write_text(brief)
+    print(brief_path)
+    if args.dry_run:
+        print(f"baton: would run {args.to} with {brief_path}")
+        return 0
+    payload = runner.run(
+        args.to,
+        brief + "\nRead the handoff above and continue the task.",
+        cwd=payload["cwd"],
+        session=f"{args.to}-handoff",
+        approve="--approve-all",
+    )
+    print(f"baton: {payload['id']} · {payload['agent']} · {payload['kind']} (exit {payload['rc']})")
+    return int(payload["rc"])
+
+
+def _agents(args) -> int:
+    names = acpx.agents()
+    if not names:
+        print("baton: acpx is not installed or lists no agents", file=sys.stderr)
+        return 1
+    print("\n".join(names))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

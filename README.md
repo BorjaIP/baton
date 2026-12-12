@@ -1,0 +1,60 @@
+# Baton
+
+Run a coding agent through [`acpx`](https://github.com/openclaw/acpx) and, when it dies, hand the
+session to another harness.
+
+## Why
+
+You hit a usage limit mid-task, or the process dies, and the work stops because the context lived
+in one terminal. Baton runs the agent through ACP, records what happened, and on failure exports
+the session and writes a handoff another agent can continue from.
+
+It is a wrapper, not a protocol: the transfer is a document, ACP is the pipe.
+
+## Install
+
+```bash
+npm i -g acpx
+pipx install git+https://github.com/BorjaIP/baton
+```
+
+`acpx` needs at least one authenticated agent. `acpx agents` lists the 30 profiles it ships with.
+
+## Use
+
+```bash
+baton run claude --text "fix the failing parser test" --cwd ~/repos/app
+baton status
+baton hop --to codex --next "run the test suite first"
+```
+
+`baton run` exits with the agent's exit code, so a script can branch on it. `baton status` says
+what happened: `ok`, `quota`, `auth`, `timeout`, `permission-denied`, `interrupted` or `error`.
+
+`baton hop` closes the acpx session, exports it, writes `HANDOFF.md` from the archive and starts
+the next agent with it. `--dry-run` writes the handoff and stops.
+
+## What the handoff holds
+
+`Working on`, `State`, `Pointers`, `Tools used`, `Next`. Everything in it comes from the exported
+session and git, so it is the same document every time and no model has to write it.
+
+## Hermes
+
+The `hermes/` folder is a plugin with three tools: `baton_run`, `baton_status`, `baton_hop`.
+
+```bash
+hermes plugins install BorjaIP/baton#hermes
+```
+
+## Layout
+
+```
+src/baton/     the library and the CLI
+hermes/        the plugin: three tools, no logic of its own
+tests/         the handoff builder and the failure classifier, no acpx needed
+```
+
+## License
+
+MIT
