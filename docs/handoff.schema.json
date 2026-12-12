@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BorjaIP/baton/docs/handoff.schema.json",
+  "title": "baton.handoff/v1",
+  "description": "The JSON frontmatter of a baton HANDOFF.md. The body keeps its five headings; this object is what a tool reads.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "created",
+    "agent",
+    "session",
+    "run",
+    "kind",
+    "exit",
+    "cwd",
+    "tokens_used",
+    "tokens_size",
+    "cost",
+    "currency",
+    "model"
+  ],
+  "properties": {
+    "schema": {
+      "const": "baton.handoff/v1"
+    },
+    "created": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "agent": {
+      "type": "string",
+      "description": "acpx agent name that stopped"
+    },
+    "session": {
+      "type": "string"
+    },
+    "run": {
+      "type": "string",
+      "description": "baton run id"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "quota",
+        "auth",
+        "timeout",
+        "permission-denied",
+        "interrupted",
+        "no-session",
+        "error"
+      ]
+    },
+    "exit": {
+      "type": "integer"
+    },
+    "cwd": {
+      "type": "string"
+    },
+    "tokens_used": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "tokens_size": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "cost": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "currency": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

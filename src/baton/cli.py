@@ -123,6 +123,7 @@ def _handoff(args) -> int:
             brief_path.read_text() + "\nRead the handoff above and continue the task.",
             cwd=run.cwd,
             session=f"{args.to}-handoff",
+            handoff_from=run_id,
         )
     except AcpxMissing as missing:
         print(f"baton: {missing}", file=sys.stderr)

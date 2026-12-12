@@ -28,6 +28,7 @@ class Runner:
         timeout: float | None = None,
         model: str | None = None,
         approve: str | None = "--approve-all",
+        handoff_from: str | None = None,
     ) -> Run:
         target = Path(cwd)
         if not target.is_dir():
@@ -39,6 +40,7 @@ class Runner:
             cwd=str(target.resolve()),
             prompt=prompt,
             model=model,
+            handoff_from=handoff_from,
             started=time.time(),
         )
         directory = self.store.dir(run.id)

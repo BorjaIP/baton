@@ -25,6 +25,7 @@ def handoff_to(to: str, run_id: str | None = None, next_step: str | None = None,
         brief_path.read_text() + "\nRead the handoff above and continue the task.",
         cwd=run.cwd,
         session=f"{to}-handoff",
+        handoff_from=resolved,
     )
     return next_run.to_dict()
 

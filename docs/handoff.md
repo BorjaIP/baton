@@ -3,6 +3,30 @@
 `baton handoff` closes the acpx session, exports it, writes `HANDOFF.md` and starts another agent
 with it. This page says what that document contains and why nothing better exists yet.
 
+## The contract
+
+The file starts with JSON inside `---` delimiters, which is valid YAML too, so any language reads it
+with a JSON parser and no dependency:
+
+```
+---
+{"agent":"claude","cost":0.0267,"created":"2026-12-12T10:55:08Z","currency":"USD","cwd":"/tmp/app",
+ "exit":0,"kind":"ok","model":"claude-sonnet-5-5","run":"20261212T105508-claude","schema":"baton.handoff/v1",
+ "session":"baton","tokens_size":1000000,"tokens_used":15178}
+---
+
+# Handoff
+```
+
+The schema is published in [`handoff.schema.json`](handoff.schema.json); the code that writes it lives
+in `src/baton/handoff/contract.py`, and a test fails if the two disagree. Twelve fields, all flat:
+`schema`, `created`, `agent`, `session`, `run`, `kind`, `exit`, `cwd`, `tokens_used`, `tokens_size`,
+`cost`, `currency`, `model`.
+
+A consumer reads the frontmatter, decides whether the run is worth continuing (`kind`), and then
+reads the body. A producer adds a field only by bumping the schema to `/v2`; `/v1` readers ignore
+unknown keys, so both versions can live side by side.
+
 ## What the document holds
 
 | Section | What goes in | Where it comes from |

@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 
 from ..runs.run import Run
+from . import contract
 from .archive import SessionArchive
 
 STATE_LIMIT = 4_000
@@ -18,7 +19,7 @@ class Brief:
     def text(self) -> str:
         goal = (self.archive.prompts() or [self.run.prompt])[-1].strip()
         state = "\n".join(self.archive.answers()[-6:])[-STATE_LIMIT:]
-        return "\n".join(
+        return contract.render(contract.metadata(self.run)) + "\n".join(
             [
                 "# Handoff",
                 "",

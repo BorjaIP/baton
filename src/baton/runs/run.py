@@ -20,6 +20,7 @@ class Run:
     model: str | None = None
     answer: str | None = None
     usage: dict = field(default_factory=dict)
+    handoff_from: str | None = None
 
     @property
     def failed(self) -> bool:
