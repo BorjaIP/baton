@@ -18,6 +18,8 @@ if "sessions" in args:
     print("ok")
     sys.exit(0)
 print(json.dumps({"jsonrpc": "2.0", "method": "session/update", "params": {"update": {
+    "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "done"}}}}))
+print(json.dumps({"jsonrpc": "2.0", "method": "session/update", "params": {"update": {
     "sessionUpdate": "usage_update", "used": 17854, "size": 1000000,
     "cost": {"amount": 0.02, "currency": "USD"},
     "_meta": {"_claude/model": "claude-sonnet"}}}}))
@@ -68,6 +70,7 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(payload["kind"], "quota")
         self.assertEqual(payload["usage"]["used"], 17854)
         self.assertEqual(payload["model"], "claude-sonnet")
+        self.assertEqual(payload["answer"], "done")
         record = self.home / "runs" / payload["id"] / "run.json"
         self.assertTrue(record.exists())
         self.assertEqual(json.loads(record.read_text())["agent"], "claude")

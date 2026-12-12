@@ -64,6 +64,8 @@ def _run(args) -> int:
     if args.json:
         print(json.dumps(payload))
     else:
+        if payload.get("answer"):
+            print(payload["answer"])
         print(f"baton: {payload['id']} · {payload['agent']} · {payload['kind']} (exit {payload['rc']})")
         if payload["reason"]:
             print(f"baton: {payload['reason']}")

@@ -51,10 +51,12 @@ def run(
         "kind": None,
         "reason": None,
         "usage": None,
+        "answer": None,
     }
     text = stderr.read_text() if stderr.exists() else ""
     payload["kind"], payload["reason"] = errors.classify(rc, text)
     payload["usage"] = usage_from(events)
+    payload["answer"] = answer_from(events)
     if payload["usage"] and not payload["model"]:
         payload["model"] = payload["usage"].get("model")
     store.write_json(directory / "run.json", payload)
@@ -92,3 +94,26 @@ def usage_from(events: Path) -> dict | None:
                 if isinstance(value, (int, float)):
                     usage[key] = usage.get(key, 0) + int(value)
     return usage or None
+
+
+def answer_from(events: Path) -> str | None:
+    if not events.exists():
+        return None
+    chunks: list[str] = []
+    for line in events.read_text(errors="replace").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        update = (message.get("params") or {}).get("update") or {}
+        if update.get("sessionUpdate") != "agent_message_chunk":
+            continue
+        content = update.get("content") or {}
+        text = content.get("text") if isinstance(content, dict) else None
+        if text:
+            chunks.append(text)
+    answer = "".join(chunks).strip()
+    return answer or None
