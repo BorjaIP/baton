@@ -40,16 +40,8 @@ def stream(args: list[str], cwd: str, events: Path, errors: Path, timeout: float
     return proc.returncode
 
 
-def agents() -> list[str]:
-    result = call(["agents"], cwd=os.getcwd(), timeout=60)
-    if result.returncode != 0:
-        return []
-    names = []
-    for line in result.stdout.splitlines():
-        token = line.strip().split()[0] if line.strip() else ""
-        if token and not token.startswith("-"):
-            names.append(token)
-    return names
+def ensure_session(agent: str, cwd: str, session: str) -> int:
+    return call([agent, "sessions", "ensure", "--name", session], cwd=cwd, timeout=180).returncode
 
 
 def close_session(agent: str, cwd: str, session: str) -> int:

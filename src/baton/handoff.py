@@ -18,7 +18,7 @@ def build(archive: dict, run: dict, next_step: str | None = None) -> str:
     goal = prompts[-1].strip() if prompts else (run.get("prompt") or "").strip()
     state = "\n".join(answers[-6:])[-LIMIT_STATE:]
     git = _git_facts(run.get("cwd") or ".")
-    tokens = run.get("tokens") or {}
+    usage = run.get("usage") or {}
 
     next_text = next_step.strip() if next_step else (
         "Continue the last request in Working on. Do not redo what State says is done."
@@ -46,11 +46,10 @@ def build(archive: dict, run: dict, next_step: str | None = None) -> str:
     lines += [f"- commit: `{commit}`" for commit in git["commits"]]
     lines += [f"- changed: `{item}`" for item in git["changed"][:20]]
     lines += [f"- touched: `{path}`" for path in paths[:20]]
-    if tokens:
-        lines.append(
-            f"- tokens: in {tokens.get('input', 0)} · out {tokens.get('output', 0)} · "
-            f"cache read {tokens.get('cache_read', 0)}"
-        )
+    if usage.get("used"):
+        lines.append(f"- usage: {usage['used']} of {usage.get('size', 0)} tokens")
+    if usage.get("model") or run.get("model"):
+        lines.append(f"- model: `{usage.get('model') or run.get('model')}`")
     lines += [
         "",
         "## Tools used",

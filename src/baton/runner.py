@@ -33,6 +33,7 @@ def run(
     args += [agent, "-s", session, "--file", str(prompt_file)]
 
     started = time.time()
+    acpx.ensure_session(agent, cwd, session)
     try:
         rc = acpx.stream(args, cwd=cwd, events=events, errors=stderr, timeout=timeout)
     except FileNotFoundError:
@@ -49,20 +50,21 @@ def run(
         "ended": time.time(),
         "kind": None,
         "reason": None,
-        "tokens": None,
+        "usage": None,
     }
     text = stderr.read_text() if stderr.exists() else ""
     payload["kind"], payload["reason"] = errors.classify(rc, text)
-    payload["tokens"] = tokens_from(events)
+    payload["usage"] = usage_from(events)
+    if payload["usage"] and not payload["model"]:
+        payload["model"] = payload["usage"].get("model")
     store.write_json(directory / "run.json", payload)
     return payload
 
 
-def tokens_from(events: Path) -> dict | None:
+def usage_from(events: Path) -> dict | None:
     if not events.exists():
         return None
-    total = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
-    seen = False
+    usage: dict = {}
     for line in events.read_text(errors="replace").splitlines():
         line = line.strip()
         if not line.startswith("{"):
@@ -71,11 +73,22 @@ def tokens_from(events: Path) -> dict | None:
             message = json.loads(line)
         except json.JSONDecodeError:
             continue
-        usage = (message.get("params") or {}).get("usage") or message.get("usage")
-        if isinstance(usage, dict):
-            seen = True
-            for key in total:
-                value = usage.get(key) or usage.get(f"{key}_tokens") or 0
+        params = message.get("params") or {}
+        update = params.get("update") or {}
+        if update.get("sessionUpdate") == "usage_update":
+            usage["used"] = update.get("used")
+            usage["size"] = update.get("size")
+            cost = update.get("cost") or {}
+            if isinstance(cost, dict):
+                usage["cost"] = cost.get("amount")
+                usage["currency"] = cost.get("currency")
+        meta = params.get("_meta") or update.get("_meta") or {}
+        model = meta.get("_claude/model")
+        if model:
+            usage["model"] = model
+        raw = params.get("usage") or message.get("usage")
+        if isinstance(raw, dict):
+            for key, value in raw.items():
                 if isinstance(value, (int, float)):
-                    total[key] += int(value)
-    return total if seen else None
+                    usage[key] = usage.get(key, 0) + int(value)
+    return usage or None

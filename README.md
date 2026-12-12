@@ -18,7 +18,7 @@ npm i -g acpx
 pipx install git+https://github.com/BorjaIP/baton
 ```
 
-`acpx` needs at least one authenticated agent. `acpx agents` lists the 30 profiles it ships with.
+`acpx` needs at least one authenticated agent, and the names baton accepts are acpx's: `claude`, `codex`, `pi`, `gemini`, `cursor` and the rest.
 
 ## Use
 

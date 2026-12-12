@@ -12,7 +12,7 @@ RUN = {
     "rc": 1,
     "kind": "quota",
     "prompt": "refactor the parser",
-    "tokens": {"input": 10, "output": 20, "cache_read": 0},
+    "usage": {"used": 17854, "size": 1000000, "model": "claude-sonnet"},
 }
 
 

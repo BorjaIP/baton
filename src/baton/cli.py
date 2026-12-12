@@ -35,16 +35,12 @@ def main(argv: list[str] | None = None) -> int:
     hop_cmd.add_argument("--dry-run", action="store_true")
     hop_cmd.add_argument("--force", action="store_true")
 
-    sub.add_parser("agents", help="agent names the installed acpx knows")
-
     args = parser.parse_args(argv)
     if args.command == "run":
         return _run(args)
     if args.command == "status":
         return _status(args)
-    if args.command == "hop":
-        return _hop(args)
-    return _agents(args)
+    return _hop(args)
 
 
 def _run(args) -> int:
@@ -86,9 +82,14 @@ def _status(args) -> int:
     print(f"result   {payload['kind']} (exit {payload['rc']})")
     if payload.get("reason"):
         print(f"reason   {payload['reason']}")
-    tokens = payload.get("tokens") or {}
-    if tokens:
-        print(f"tokens   in {tokens.get('input', 0)} · out {tokens.get('output', 0)}")
+    usage = payload.get("usage") or {}
+    if usage:
+        line = f"usage    {usage.get('used', 0)} of {usage.get('size', 0)}"
+        if usage.get("cost"):
+            line += f" · {usage['cost']:.4f} {usage.get('currency', 'USD')}"
+        print(line)
+    if payload.get("model"):
+        print(f"model    {payload['model']}")
     return 0
 
 
@@ -120,15 +121,6 @@ def _hop(args) -> int:
     )
     print(f"baton: {payload['id']} · {payload['agent']} · {payload['kind']} (exit {payload['rc']})")
     return int(payload["rc"])
-
-
-def _agents(args) -> int:
-    names = acpx.agents()
-    if not names:
-        print("baton: acpx is not installed or lists no agents", file=sys.stderr)
-        return 1
-    print("\n".join(names))
-    return 0
 
 
 if __name__ == "__main__":
