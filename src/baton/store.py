@@ -44,7 +44,7 @@ def load_run(run_id: str | None) -> tuple[str, dict]:
     resolved = run_id or latest_run()
     if not resolved:
         raise SystemExit("baton: no runs yet")
-    path = run_dir(resolved) / "run.json"
+    path = runs_dir() / resolved / "run.json"
     if not path.exists():
         raise SystemExit(f"baton: no run {resolved}")
     return resolved, read_json(path)
