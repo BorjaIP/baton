@@ -9,7 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from .src_bridge import api, store  # noqa: E402
+from .src_bridge import store  # noqa: E402
+from . import api  # noqa: E402
 
 TOOLSET = "baton"
 
