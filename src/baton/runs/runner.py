@@ -46,7 +46,14 @@ class Runner:
         directory = self.store.dir(run.id)
         prompt_file = directory / "prompt.md"
         prompt_file.write_text(prompt.rstrip() + "\n")
-        self.acpx.ensure(agent, cwd, session)
+        ensured = self.acpx.ensure(agent, cwd, session)
+        if ensured.returncode != 0:
+            run.rc = ensured.returncode
+            run.ended = time.time()
+            failure = Failure.classify(run.rc, ensured.stdout + ensured.stderr)
+            run.kind, run.reason = failure.kind, failure.reason
+            self.store.save(run)
+            return run
         run.rc = self.acpx.stream(
             self._args(agent, session, prompt_file, timeout, model, approve),
             cwd=cwd,
@@ -55,12 +62,12 @@ class Runner:
             timeout=timeout,
         )
         run.ended = time.time()
-        stderr = directory / "stderr.log"
-        failure = Failure.classify(run.rc, stderr.read_text() if stderr.exists() else "")
+        failure = Failure.classify(run.rc, _output(directory))
         run.kind, run.reason = failure.kind, failure.reason
         events = Events(directory / "events.ndjson")
         run.usage = events.usage()
         run.answer = events.answer()
+        run.usage["delta"] = _delta(self.store, run)
         if not run.model:
             run.model = run.usage.get("model")
         self.store.save(run)
@@ -76,3 +83,22 @@ class Runner:
             args += ["--timeout", str(int(timeout))]
         args += [agent, "-s", session, "--file", str(prompt_file)]
         return args
+
+
+def _output(directory: Path) -> str:
+    stderr = directory / "stderr.log"
+    events = directory / "events.ndjson"
+    parts = [stderr.read_text() if stderr.exists() else ""]
+    parts.append(events.read_text()[-8000:] if events.exists() else "")
+    return "\n".join(parts)
+
+
+def _delta(store: RunStore, run: Run) -> int | None:
+    used = run.usage.get("used")
+    if used is None:
+        return None
+    previous = store.previous(run)
+    if not previous or previous.usage.get("used") is None:
+        return used
+    earlier = previous.usage["used"]
+    return used - earlier if used >= earlier else used

@@ -12,6 +12,9 @@ if "sessions" in args and "export" in args:
     sys.exit(0)
 
 if "sessions" in args:
+    if os.environ.get("FAKE_ACPX_ENSURE_FAIL"):
+        print(json.dumps({"error": {"code": -32000, "message": "Authentication required"}}))
+        sys.exit(1)
     print("ok")
     sys.exit(0)
 

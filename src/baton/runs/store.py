@@ -24,7 +24,12 @@ class RunStore:
     def new_id(self, agent: str) -> str:
         stamp = time.strftime("%Y%m%dT%H%M%S")
         slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in agent)[:24]
-        return f"{stamp}-{slug}"
+        base = f"{stamp}-{slug}"
+        candidate, n = base, 1
+        while (self.runs_dir / candidate).exists():
+            n += 1
+            candidate = f"{base}-{n}"
+        return candidate
 
     def dir(self, run_id: str) -> Path:
         path = self.runs_dir / run_id
@@ -37,6 +42,18 @@ class RunStore:
     def latest_id(self) -> str | None:
         entries = sorted((p for p in self.runs_dir.iterdir() if p.is_dir()), key=lambda p: p.name)
         return entries[-1].name if entries else None
+
+    def previous(self, run: Run) -> Run | None:
+        for path in sorted(self.runs_dir.glob("*/run.json"), reverse=True):
+            if path.parent.name == run.id:
+                continue
+            other = Run.load(path)
+            if (other.agent, other.session, other.cwd) != (run.agent, run.session, run.cwd):
+                continue
+            if (other.usage or {}).get("used") is None:
+                continue
+            return other
+        return None
 
     def load(self, run_id: str | None = None) -> tuple[str, Run]:
         resolved = run_id or self.latest_id()

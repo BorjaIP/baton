@@ -32,8 +32,8 @@ class Acpx:
             )
         return process.returncode
 
-    def ensure(self, agent: str, cwd: str, session: str) -> int:
-        return self.call([agent, "sessions", "ensure", "--name", session], cwd=cwd, timeout=180).returncode
+    def ensure(self, agent: str, cwd: str, session: str) -> subprocess.CompletedProcess:
+        return self.call([agent, "sessions", "ensure", "--name", session], cwd=cwd, timeout=180)
 
     def close(self, agent: str, cwd: str, session: str) -> int:
         return self.call([agent, "sessions", "close", session], cwd=cwd, timeout=120).returncode

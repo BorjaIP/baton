@@ -46,6 +46,33 @@ class RunnerTest(unittest.TestCase):
         self.runner().start("claude", "do it", cwd=str(self.tmp), session="probe")
         self.assertIn("sessions ensure --name probe", calls.read_text())
 
+    def test_a_failed_ensure_is_auth_not_no_session(self):
+        os.environ["FAKE_ACPX_ENSURE_FAIL"] = "1"
+        try:
+            run = self.runner().start("codex", "do it", cwd=str(self.tmp))
+        finally:
+            os.environ.pop("FAKE_ACPX_ENSURE_FAIL", None)
+        self.assertEqual(run.kind, "auth")
+        self.assertIn("Authentication", run.reason or "")
+        self.assertEqual(run.answer, None)
+
+    def test_delta_is_per_run_not_per_session(self):
+        first = self.runner().start("claude", "one", cwd=str(self.tmp), session="s")
+        second = self.runner().start("claude", "two", cwd=str(self.tmp), session="s")
+        self.assertEqual(first.usage["delta"], 17854)
+        self.assertEqual(second.usage["delta"], 0)
+
+    def test_a_restarted_session_counter_is_the_whole_run(self):
+        from baton.runs import Run
+        from baton.runs.runner import _delta
+
+        earlier = Run(id="20260101T000000-a", agent="claude", session="s", cwd="/tmp",
+                      prompt="x", started=1.0, usage={"used": 20559})
+        self.store.save(earlier)
+        later = Run(id="20260101T000001-b", agent="claude", session="s", cwd="/tmp",
+                    prompt="x", started=2.0, usage={"used": 17740})
+        self.assertEqual(_delta(self.store, later), 17740)
+
     def test_a_failed_run_is_marked_failed(self):
         self.assertTrue(self.runner().start("claude", "do it", cwd=str(self.tmp)).failed)
 

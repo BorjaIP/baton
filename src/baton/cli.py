@@ -102,6 +102,9 @@ def _handoff(args) -> int:
     if not run.failed and not args.force:
         print("baton: that run succeeded; pass --force to hand it off anyway", file=sys.stderr)
         return 2
+    if run.kind in ("no-session", "auth"):
+        print(f"baton: run {run_id} stopped with {run.kind}; the agent never opened a session", file=sys.stderr)
+        return 4
     directory = store.dir(run_id)
     acpx = Acpx()
     acpx.close(run.agent, run.cwd, run.session)
@@ -122,7 +125,7 @@ def _handoff(args) -> int:
             args.to,
             brief_path.read_text() + "\nRead the handoff above and continue the task.",
             cwd=run.cwd,
-            session=f"{args.to}-handoff",
+            session=f"{args.to}-handoff-{run_id}",
             handoff_from=run_id,
         )
     except AcpxMissing as missing:

@@ -17,7 +17,7 @@ class Brief:
         self.next_step = next_step
 
     def text(self) -> str:
-        goal = (self.archive.prompts() or [self.run.prompt])[-1].strip()
+        goal = original((self.archive.prompts() or [self.run.prompt])[-1].strip())
         state = "\n".join(self.archive.answers()[-6:])[-STATE_LIMIT:]
         return contract.render(contract.metadata(self.run)) + "\n".join(
             [
@@ -56,11 +56,25 @@ class Brief:
         lines += [f"- commit: `{commit}`" for commit in git["commits"]]
         lines += [f"- changed: `{item}`" for item in git["changed"][:20]]
         lines += [f"- touched: `{path}`" for path in self.archive.touched_paths()[:20]]
-        if self.run.usage.get("used"):
+        if self.run.usage.get("delta") is not None:
+            lines.append(f"- usage: {self.run.usage['delta']} this run, {self.run.usage.get('used')} in the session")
+        elif self.run.usage.get("used"):
             lines.append(f"- usage: {self.run.usage['used']} of {self.run.usage.get('size', 0)} tokens")
         if self.run.model:
             lines.append(f"- model: `{self.run.model}`")
         return lines
+
+
+def original(task: str) -> str:
+    text = task.strip()
+    if text.startswith("---\n"):
+        text = text.partition("\n---\n")[2]
+    marker = "## Working on"
+    if marker not in text:
+        return text
+    rest = text[text.rfind(marker) + len(marker):]
+    stop = rest.find("\n## ")
+    return (rest[:stop] if stop >= 0 else rest).strip()
 
 
 def _git(cwd: str) -> dict:

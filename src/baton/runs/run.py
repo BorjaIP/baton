@@ -34,4 +34,6 @@ class Run:
 
     @classmethod
     def load(cls, path: Path) -> "Run":
-        return cls(**json.loads(path.read_text()))
+        payload = json.loads(path.read_text())
+        known = cls.__dataclass_fields__
+        return cls(**{key: value for key, value in payload.items() if key in known})

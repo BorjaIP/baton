@@ -31,6 +31,33 @@ class StoreTest(unittest.TestCase):
         (self.tmp / "runs" / "notes.txt").write_text("x")
         self.assertEqual(self.store.latest_id(), "20260101T000000-a")
 
+    def test_records_written_before_usage_load(self):
+        legacy = self.tmp / "runs" / "20260101T000000-old"
+        legacy.mkdir(parents=True)
+        (legacy / "run.json").write_text(json.dumps({
+            "id": "20260101T000000-old", "agent": "claude", "session": "baton", "cwd": "/tmp",
+            "prompt": "do", "started": 1.0, "tokens": {"used": 9, "size": 100},
+            "usage": {"used": 4},
+        }))
+        current = Run(id="20260101T000001-new", agent="claude", session="baton", cwd="/tmp",
+                      prompt="do", started=2.0, usage={"used": 10})
+        previous = self.store.previous(current)
+        assert previous is not None
+        self.assertEqual(previous.id, "20260101T000000-old")
+
+
+class IdTest(unittest.TestCase):
+    def test_two_runs_in_the_same_second_get_different_ids(self):
+        import tempfile
+        from pathlib import Path
+
+        from baton.runs import RunStore
+
+        store = RunStore(home=Path(tempfile.mkdtemp()))
+        first = store.new_id("claude")
+        store.dir(first)
+        self.assertNotEqual(store.new_id("claude"), first)
+
 
 if __name__ == "__main__":
     unittest.main()

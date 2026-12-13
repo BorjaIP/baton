@@ -44,5 +44,19 @@ class BriefTest(unittest.TestCase):
         self.assertLess(text.count("x"), 4100)
 
 
+class OriginalTest(unittest.TestCase):
+    def test_a_previous_handoff_is_flattened_to_its_goal(self):
+        from baton.handoff.brief import original
+
+        inner = '---\n{"schema": "baton.handoff/v1"}\n---\n# Handoff\n\n## Working on\n\nDi solo H1\n\n## Next\n\ngo\n'
+        outer = '---\n{"schema": "baton.handoff/v1"}\n---\n# Handoff\n\n## Working on\n\n' + inner + '\n\n## Next\n\ngo\n'
+        self.assertEqual(original(outer), "Di solo H1")
+
+    def test_plain_text_is_untouched(self):
+        from baton.handoff.brief import original
+
+        self.assertEqual(original("fix the parser"), "fix the parser")
+
+
 if __name__ == "__main__":
     unittest.main()
