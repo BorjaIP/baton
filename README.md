@@ -29,7 +29,7 @@ baton handoff --to codex --next "run the test suite first"
 ```
 
 `baton run` exits with the agent's exit code, so a script can branch on it. `baton status` says
-what happened: `ok`, `quota`, `auth`, `timeout`, `permission-denied`, `interrupted` or `error`.
+what happened: `ok`, `quota`, `auth`, `no-session`, `timeout`, `permission-denied`, `interrupted` or `error`.
 
 `baton handoff` closes the acpx session, exports it, writes `HANDOFF.md` from the archive and starts
 the next agent with it. `--no-launch` writes the handoff and stops before starting the next agent.
