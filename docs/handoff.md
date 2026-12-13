@@ -1,5 +1,7 @@
 # The handoff
 
+![relay](images/relay.jpg)
+
 `baton handoff` closes the acpx session, exports it, writes `HANDOFF.md` and starts another agent
 with it. This page says what that document contains and why nothing better exists yet.
 
