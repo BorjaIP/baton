@@ -1,5 +1,7 @@
 # Baton
 
+![baton: the session dies, the work does not](docs/images/hero.jpg)
+
 Run a coding agent through [`acpx`](https://github.com/openclaw/acpx) and, when it dies, hand the
 session to another harness.
 
