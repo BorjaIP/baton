@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import stat
@@ -5,8 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baton.agents import Acpx, AcpxMissing
+from baton import protocol
+from baton.agents import Acpx, AcpxMissing, AgentRegistry, BatonConfig
 from baton.runs import CwdMissing, RunStore, Runner
+from baton.runs.events import Events
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -55,6 +58,63 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(run.kind, "auth")
         self.assertIn("Authentication", run.reason or "")
         self.assertEqual(run.answer, None)
+        self.assertFalse(run.session_opened)
+
+    def test_alias_and_raw_command_resolution_sets_session_opened(self):
+        calls = self.tmp / "calls.log"
+        script = self.tmp / "logging-acpx"
+        script.write_text("#!/bin/sh\n" + f'printf "%s\\n" "$*" >> {calls}\n' + "exit 0\n")
+        script.chmod(script.stat().st_mode | stat.S_IEXEC)
+        os.environ["BATON_ACPX"] = str(script)
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        agy = bin_dir / "agy"
+        agy.write_text("#!/bin/sh\nexit 0\n")
+        agy.chmod(agy.stat().st_mode | stat.S_IEXEC)
+        registry = AgentRegistry(
+            config=BatonConfig(home=self.store.home),
+            search_paths=[bin_dir],
+            user_home=self.tmp / "nohome",
+        )
+        runner = Runner(acpx=Acpx(), store=self.store, registry=registry)
+        run = runner.start("hydrogen-medium", "do it", cwd=str(self.tmp), session="s1")
+        self.assertTrue(run.session_opened)
+        self.assertEqual(run.harness, "antigravity")
+        self.assertEqual(run.model, "gemini-4-hydrogen-medium")
+        self.assertIn("acp --dangerously-skip-permissions", run.raw_command or "")
+        logged = calls.read_text()
+        self.assertIn(f"--agent {run.raw_command} sessions ensure --name s1", logged)
+        self.assertIn(f"--model gemini-4-hydrogen-medium --agent {run.raw_command} prompt -s s1 --file", logged)
+
+    def test_multi_vendor_model_extraction_and_events_prompts(self):
+        messages = [
+            {"method": "session/prompt", "params": {"prompt": [{"type": "text", "text": "hello"}]}},
+            {"params": {"update": {"sessionUpdate": "usage_update", "used": 5, "size": 100, "_meta": {"_codex/model": "gpt-5-codex"}}}},
+            {"params": {"update": {"sessionUpdate": "usage_update", "used": 6, "size": 100, "_meta": {"_gemini/model": "gemini-2.5-pro"}}}},
+            {"params": {"update": {"sessionUpdate": "usage_update", "used": 7, "size": 100, "_meta": {"_antigravity/model": "gemini-4-hydrogen-medium"}}}},
+            {"params": {"update": {"sessionUpdate": "config_option_update", "configOptions": [{"id": "model", "currentValue": "claude-opus-4"}]}}},
+            {"result": {"models": {"currentModelId": "result-model-id"}}},
+            {"params": {"update": {"modelId": "direct-model-id"}}},
+        ]
+        extracted = [protocol.model_name(m) for m in messages[1:]]
+        self.assertEqual(
+            extracted,
+            ["gpt-5-codex", "gemini-2.5-pro", "gemini-4-hydrogen-medium", "claude-opus-4", "result-model-id", "direct-model-id"],
+        )
+        events_path = self.tmp / "events.ndjson"
+        events_path.write_text(
+            "\n".join(
+                [
+                    json.dumps(messages[0]),
+                    json.dumps({"params": {"update": {"sessionUpdate": "usage_update", "used": 12, "size": 100}}}),
+                    json.dumps(messages[4]),
+                ]
+            )
+            + "\n"
+        )
+        events = Events(events_path)
+        self.assertEqual(events.prompts(), ["hello"])
+        self.assertEqual(events.usage()["model"], "claude-opus-4")
 
     def test_delta_is_per_run_not_per_session(self):
         first = self.runner().start("claude", "one", cwd=str(self.tmp), session="s")

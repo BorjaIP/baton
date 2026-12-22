@@ -25,16 +25,30 @@ class Events:
                 continue
         return messages
 
+    def prompts(self) -> list[str]:
+        return [text for text in map(protocol.user_text, self.messages) if text]
+
     def answer(self) -> str | None:
         chunks = [text for text in map(protocol.agent_text, self.messages) if text]
         joined = "".join(chunks).strip()
         return joined or None
+
+    def model(self) -> str | None:
+        found: str | None = None
+        for name in map(protocol.model_name, self.messages):
+            if name:
+                found = name
+        return found
 
     def usage(self) -> dict:
         merged: dict = {}
         for data in map(protocol.usage, self.messages):
             if data:
                 merged.update({key: value for key, value in data.items() if value is not None})
+        if "model" not in merged:
+            model = self.model()
+            if model:
+                merged["model"] = model
         return merged
 
     def tool_titles(self) -> list[str]:

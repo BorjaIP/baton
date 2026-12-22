@@ -21,6 +21,9 @@ class Run:
     answer: str | None = None
     usage: dict = field(default_factory=dict)
     handoff_from: str | None = None
+    harness: str | None = None
+    raw_command: str | None = None
+    session_opened: bool = False
 
     @property
     def failed(self) -> bool:

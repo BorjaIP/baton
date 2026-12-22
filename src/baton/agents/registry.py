@@ -89,12 +89,12 @@ class AgentRegistry:
         for name in names:
             if "/" in name:
                 candidate = Path(name)
-                if candidate.is_file() and os.access(candidate, os.X_OK):
+                if _is_executable(candidate):
                     return str(candidate)
                 continue
             for directory in dirs:
                 candidate = directory / name
-                if candidate.is_file() and os.access(candidate, os.X_OK):
+                if _is_executable(candidate):
                     return str(candidate)
         return None
 
@@ -102,7 +102,11 @@ class AgentRegistry:
         discovered: dict[str, dict[str, Any]] = {}
         if not self.user_home.is_dir():
             return discovered
-        for entry in sorted(self.user_home.iterdir(), key=lambda p: p.name):
+        try:
+            entries = sorted(self.user_home.iterdir(), key=lambda p: p.name)
+        except OSError:
+            return discovered
+        for entry in entries:
             if not entry.is_dir():
                 continue
             for dir_prefix, alias_prefix, harness, env_var in ACCOUNT_PREFIXES:
@@ -265,6 +269,13 @@ class AgentRegistry:
                 continue
             resolved.append(agent)
         return resolved
+
+
+def _is_executable(candidate: Path) -> bool:
+    try:
+        return candidate.is_file() and os.access(candidate, os.X_OK)
+    except OSError:
+        return False
 
 
 def _parse_target(target: str) -> tuple[str, str | None]:
