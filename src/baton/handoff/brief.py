@@ -107,8 +107,8 @@ def original(task: str) -> str:
     if marker not in text:
         return text
     rest = text[text.rfind(marker) + len(marker):]
-    stop = rest.find("\n## ")
-    return (rest[:stop] if stop >= 0 else rest).strip()
+    stops = [at for at in (rest.find("\n## "), rest.find("\nPrevious agent: `")) if at >= 0]
+    return rest[:min(stops, default=len(rest))].strip()
 
 
 def _git(cwd: str) -> dict:

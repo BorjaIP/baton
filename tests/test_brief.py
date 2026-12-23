@@ -87,6 +87,31 @@ class BriefTest(unittest.TestCase):
         self.assertIn("Edit src/main.py", without_answer)
         self.assertIn("/repo/src/main.py", without_answer)
 
+    def test_a_second_hop_keeps_only_the_goal_and_drops_text_before_the_prompt(self):
+        first = Brief(SessionArchive([]), run()).text() + "\nRead the handoff above and continue the task."
+
+        def chunk(text):
+            return {"params": {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}}}
+
+        history = [chunk("Warning: config"), {"method": "session/prompt", "params": {"prompt": [{"type": "text", "text": first}]}}, chunk("half way")]
+        text = Brief(SessionArchive(history), run()).text()
+        self.assertEqual(text.count("Previous agent:"), 1)
+        self.assertEqual(text.count("refactor the parser"), 1)
+        self.assertNotIn("Warning: config", text)
+        self.assertIn("half way", text)
+
+    def test_tool_titles_stay_on_one_line_and_every_vendor_reports_its_paths(self):
+        def tool(**fields):
+            return {"params": {"update": {"sessionUpdate": "tool_call", **fields}}}
+
+        archive = SessionArchive([
+            tool(title="cat > a.py <<EOF\n## Next\nx", rawInput={"command": "cat"}),
+            tool(title="Editing files", kind="edit", content=[{"type": "diff", "path": "/repo/b.py", "newText": ""}]),
+            tool(title="Edit", locations=[{"path": "/repo/c.py"}], rawInput={"path": "/repo/c.py"}),
+        ])
+        self.assertEqual(archive.tool_titles()[0], "cat > a.py <<EOF ## Next x")
+        self.assertEqual(archive.touched_paths(), ["/repo/b.py", "/repo/c.py"])
+
 
 class OriginalTest(unittest.TestCase):
     def test_a_previous_handoff_is_flattened_to_its_goal(self):

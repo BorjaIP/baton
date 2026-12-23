@@ -168,6 +168,15 @@ class RunnerTest(unittest.TestCase):
             Runner(acpx=acpx, store=self.store).start("claude", "do it", cwd=str(self.tmp))
         self.assertEqual((seen[0].kind, seen[0].session_opened), ("running", True))
 
+    def test_the_answer_starts_after_the_last_prompt(self):
+        def chunk(text):
+            return {"params": {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}}}
+
+        prompt = {"method": "session/prompt", "params": {"prompt": [{"type": "text", "text": "go"}]}}
+        events = self.tmp / "e.ndjson"
+        events.write_text("\n".join(map(json.dumps, [chunk("Warning: config"), prompt, chunk("OK")])))
+        self.assertEqual(Events(events).answer(), "OK")
+
     def test_words_inside_the_work_are_not_a_quota_failure(self):
         events = self.tmp / "e.ndjson"
         tool = {"params": {"update": {"sessionUpdate": "tool_call_update", "content": "raise RateLimit('quota')"}}}

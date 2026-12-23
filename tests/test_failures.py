@@ -1,6 +1,6 @@
 import unittest
 
-from baton.failures import Failure
+from baton.failures import Failure, last_message
 
 
 class FailureTest(unittest.TestCase):
@@ -51,6 +51,12 @@ class FailureTest(unittest.TestCase):
 
     def test_unknown_exit_is_an_error(self):
         self.assertEqual(Failure.classify(1, "boom").kind, "error")
+
+    def test_the_last_message_prefers_a_protocol_error(self):
+        line = '{"error": {"code": -32000, "message": "This client is no longer supported"}}'
+        self.assertEqual(last_message(f"{line}\nnoise"), "This client is no longer supported")
+        self.assertEqual(last_message("one\n two \n"), "two")
+        self.assertIsNone(last_message(""))
 
 
 if __name__ == "__main__":

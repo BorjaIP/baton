@@ -41,7 +41,8 @@ class SessionArchive:
         return [text for text in map(protocol.user_text, self.history) if text]
 
     def answers(self) -> list[str]:
-        chunks = [text for text in map(protocol.agent_text, self.history) if text]
+        turns = [index for index, message in enumerate(self.history) if protocol.user_text(message)]
+        chunks = [text for text in map(protocol.agent_text, self.history[turns[0] if turns else 0:]) if text]
         return ["".join(chunks)] if chunks else []
 
     def tool_titles(self) -> list[str]:

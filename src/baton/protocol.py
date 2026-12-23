@@ -28,14 +28,18 @@ def tool_title(message: Message) -> str | None:
     if update.get("sessionUpdate") not in ("tool_call", "tool_call_update"):
         return None
     title = update.get("title") or update.get("kind")
-    return str(title)[:160] if title else None
+    return " ".join(str(title).split())[:160] if title else None
 
 
 def touched_paths(message: Message) -> list[str]:
-    raw = _update(message).get("rawInput") or {}
-    if not isinstance(raw, dict):
-        return []
-    return [raw[key] for key in ("file_path", "path", "notebook_path") if isinstance(raw.get(key), str)]
+    update = _update(message)
+    raw = update.get("rawInput")
+    found = [raw.get(key) for key in ("file_path", "path", "notebook_path")] if isinstance(raw, dict) else []
+    for key in ("locations", "content"):
+        entries = update.get(key)
+        if isinstance(entries, list):
+            found += [entry.get("path") for entry in entries if isinstance(entry, dict)]
+    return list(dict.fromkeys(path for path in found if isinstance(path, str) and path))
 
 
 MODEL_META_KEYS = (
