@@ -1,13 +1,16 @@
 name: baton
-version: 2.0.0
-description: Run a coding agent through acpx and hand the session to another harness when it dies.
+version: 2.1.0
+description: Run coding agents through acpx, delegate to several at once, and hand a session to another harness when one dies.
 author: Borja Irigoyen
 license: MIT
 homepage: https://github.com/BorjaIP/baton
 manifest_version: 2
 provides_tools:
+  - baton_agents
+  - baton_configure
   - baton_run
   - baton_status
   - baton_handoff
+  - baton_delegate
 provides_hooks: []
 tags: [agents, acpx, handoff, orchestration]

@@ -32,7 +32,7 @@ unknown keys, so both versions can live side by side.
 
 | Section | What goes in | Where it comes from |
 |---|---|---|
-| `Working on` | the last prompt the dead agent received | the exported session |
+| `Working on` | the first prompt of the session, and the latest one when it differs | the exported session, or the recorded events when the export fails |
 | `State` | the last answers, capped at 4 000 characters | the exported session |
 | `Pointers` | repo, branch, last three commits, changed files, touched files, usage, model | git and the run record |
 | `Tools used` | tool titles in call order, capped at 18 | the exported session |
