@@ -67,5 +67,5 @@ def _line(output: str, tokens: tuple[str, ...]) -> str:
     for line in (output or "").splitlines():
         stripped = line.strip()
         if stripped and any(token in stripped.lower() for token in tokens):
-            return stripped[:300]
+            return last_message(stripped) or stripped[:300]
     return ""

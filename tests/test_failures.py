@@ -57,6 +57,8 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(last_message(f"{line}\nnoise"), "This client is no longer supported")
         self.assertEqual(last_message("one\n two \n"), "two")
         self.assertIsNone(last_message(""))
+        limited = '{"error": {"code": -32603, "message": "You\'ve hit your limit"}}'
+        self.assertEqual(Failure.classify(1, limited).reason, "You've hit your limit")
 
 
 if __name__ == "__main__":
