@@ -7,6 +7,10 @@ from pathlib import Path
 from .run import Run
 
 
+def slug(value: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in value)
+
+
 class RunStore:
     def __init__(self, home: Path | None = None) -> None:
         self._home = home
@@ -23,13 +27,15 @@ class RunStore:
 
     def new_id(self, agent: str) -> str:
         stamp = time.strftime("%Y%m%dT%H%M%S")
-        slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in agent)[:24]
-        base = f"{stamp}-{slug}"
+        base = f"{stamp}-{slug(agent)[:24]}"
         candidate, n = base, 1
-        while (self.runs_dir / candidate).exists():
-            n += 1
-            candidate = f"{base}-{n}"
-        return candidate
+        while True:
+            try:
+                (self.runs_dir / candidate).mkdir()
+                return candidate
+            except FileExistsError:
+                n += 1
+                candidate = f"{base}-{n}"
 
     def dir(self, run_id: str) -> Path:
         path = self.runs_dir / run_id

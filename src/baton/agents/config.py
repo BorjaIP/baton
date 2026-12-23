@@ -2,15 +2,26 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
 
 DEFAULT_COOLDOWN_SECONDS = 3600
+WRITES = threading.RLock()
 
 
 def default_home() -> Path:
     return Path(os.environ.get("BATON_HOME") or Path.home() / ".baton")
+
+
+def write_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    with os.fdopen(handle, "w") as out:
+        out.write(json.dumps(data, indent=2) + "\n")
+    os.replace(temporary, path)
 
 
 class BatonConfig:
@@ -45,8 +56,7 @@ class BatonConfig:
         return base
 
     def save(self, data: dict[str, Any]) -> None:
-        self.home.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(data, indent=2) + "\n")
+        write_json(self.path, data)
 
     @property
     def cooldown_seconds(self) -> int:
@@ -149,8 +159,7 @@ class CooldownStore:
         return raw if isinstance(raw, dict) else {}
 
     def _save(self, data: dict[str, dict[str, Any]]) -> None:
-        self.home.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(data, indent=2) + "\n")
+        write_json(self.path, data)
 
     def mark(
         self,
@@ -163,9 +172,10 @@ class CooldownStore:
         entry: dict[str, Any] = {"until": ts + seconds, "marked_at": ts}
         if reason is not None:
             entry["reason"] = reason
-        data = self._load()
-        data[target] = entry
-        self._save(data)
+        with WRITES:
+            data = self._load()
+            data[target] = entry
+            self._save(data)
         return entry
 
     def is_active(self, target: str, now: float | None = None) -> bool:
@@ -177,10 +187,11 @@ class CooldownStore:
         if target is None:
             self._save({})
             return
-        data = self._load()
-        if target in data:
-            del data[target]
-            self._save(data)
+        with WRITES:
+            data = self._load()
+            if target in data:
+                del data[target]
+                self._save(data)
 
     def active(self, now: float | None = None) -> dict[str, dict[str, Any]]:
         ts = time.time() if now is None else now

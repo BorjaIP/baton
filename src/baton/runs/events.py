@@ -5,6 +5,8 @@ from pathlib import Path
 
 from .. import protocol
 
+ANSWER_TAIL = 400
+
 
 class Events:
     def __init__(self, path: Path) -> None:
@@ -32,6 +34,10 @@ class Events:
         chunks = [text for text in map(protocol.agent_text, self.messages) if text]
         joined = "".join(chunks).strip()
         return joined or None
+
+    def failure_text(self) -> str:
+        errors = [json.dumps(message) for message in self.messages if message.get("error")]
+        return "\n".join([*errors, (self.answer() or "")[-ANSWER_TAIL:]])
 
     def model(self) -> str | None:
         found: str | None = None

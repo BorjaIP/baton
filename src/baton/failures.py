@@ -28,6 +28,7 @@ AUTH = (
     "please log in",
     "login required",
 )
+CERTAIN_EXITS = (3, 5, 130)
 EXITS = {0: "ok", 1: "error", 3: "timeout", 4: "no-session", 5: "permission-denied", 130: "interrupted"}
 
 

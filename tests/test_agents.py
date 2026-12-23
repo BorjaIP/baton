@@ -184,6 +184,19 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual([a.name for a in csv_pool], ["codex", "hydrogen-medium"])
         self.assertEqual(len(reg.list_harnesses()), 10)
 
+    def test_an_env_alias_starts_the_acp_entry_point_of_every_harness(self):
+        expected = {
+            "pi": "-- pi-acp", "opencode": "opencode acp", "copilot": "copilot --acp --stdio",
+            "droid": "droid exec --output-format acp", "kiro": "kiro-cli-chat acp",
+        }
+        for harness, command in expected.items():
+            with self.subTest(harness=harness):
+                self.assertIsNone(self._registry().resolve(harness).raw_command)
+                self.cfg.set_alias("mine", harness, env={"A": "1"})
+                raw = self._registry().resolve("mine").raw_command
+                self.assertTrue(raw.startswith("env A=1 "), raw)
+                self.assertTrue(raw.endswith(command), raw)
+
 
 class AcpxTest(unittest.TestCase):
     def setUp(self):
@@ -214,6 +227,14 @@ class AcpxTest(unittest.TestCase):
             raw,
             ["--format", "json", "--json-strict", "--approve-reads", "--model", "gemini-4-hydrogen-medium", "--agent", "agy acp", "prompt", "-s", "s2", "--file", "/tmp/p.md"],
         )
+
+    def test_a_silent_acpx_call_is_a_timeout_result(self):
+        script = self.tmp / "slow"
+        script.write_text("#!/bin/sh\nexec sleep 20\n")
+        script.chmod(script.stat().st_mode | stat.S_IEXEC)
+        done = Acpx(binary=str(script)).call(["sessions", "close", "s"], cwd=str(self.tmp), timeout=0.3)
+        self.assertEqual(done.returncode, 3)
+        self.assertIn("no answer", done.stderr)
 
     def test_ensure_close_export_pass_raw_command_and_env(self):
         calls = self.tmp / "calls.log"

@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from ..agents import Acpx, AgentRegistry, BatonConfig
-from ..failures import Failure
+from ..failures import CERTAIN_EXITS, Failure
 from .events import Events
 from .run import Run
 from .store import RunStore
@@ -39,6 +39,7 @@ class Runner:
         target = Path(cwd)
         if not target.is_dir():
             raise CwdMissing(f"no such directory: {cwd}")
+        self.acpx.require()
         resolved = self.registry.resolve(agent, model=model, approve=(approve not in (None, "--approve-reads")))
         run = Run(
             id=self.store.new_id(agent),
@@ -51,7 +52,9 @@ class Runner:
             model=resolved.model,
             handoff_from=handoff_from,
             started=time.time(),
+            kind="running",
         )
+        self.store.save(run)
         directory = self.store.dir(run.id)
         prompt_file = directory / "prompt.md"
         prompt_file.write_text(prompt.rstrip() + "\n")
@@ -70,15 +73,16 @@ class Runner:
             self.store.save(run)
             return run
         run.session_opened = True
+        self.store.save(run)
         run.rc = self.acpx.stream(
-            self._args(
+            self.acpx.prompt_args(
                 resolved.harness,
                 session,
                 prompt_file,
-                timeout,
-                resolved.model,
-                approve,
+                approve=approve,
                 raw_command=resolved.raw_command,
+                model=resolved.model,
+                timeout=timeout,
             ),
             cwd=cwd,
             events=directory / "events.ndjson",
@@ -87,9 +91,9 @@ class Runner:
             env=resolved.env or None,
         )
         run.ended = time.time()
-        failure = Failure.classify(run.rc, _output(directory))
-        run.kind, run.reason = failure.kind, failure.reason
         events = Events(directory / "events.ndjson")
+        failure = Failure.classify(run.rc, _output(directory, run.rc, events))
+        run.kind, run.reason = failure.kind, failure.reason
         run.usage = events.usage()
         run.answer = events.answer()
         run.usage["delta"] = _delta(self.store, run)
@@ -97,37 +101,11 @@ class Runner:
         self.store.save(run)
         return run
 
-    def _args(
-        self,
-        agent: str,
-        session: str,
-        prompt_file: Path,
-        timeout: float | None,
-        model: str | None,
-        approve: str | None,
-        raw_command: str | None = None,
-    ) -> list[str]:
-        args = ["--format", "json", "--json-strict"]
-        if approve:
-            args.append(approve)
-        if model:
-            args += ["--model", model]
-        if timeout:
-            args += ["--timeout", str(int(timeout))]
-        if raw_command:
-            args += ["--agent", raw_command, "prompt"]
-        else:
-            args.append(agent)
-        args += ["-s", session, "--file", str(prompt_file)]
-        return args
 
-
-def _output(directory: Path) -> str:
+def _output(directory: Path, rc: int, events: Events) -> str:
     stderr = directory / "stderr.log"
-    events = directory / "events.ndjson"
-    parts = [stderr.read_text() if stderr.exists() else ""]
-    parts.append(events.read_text()[-8000:] if events.exists() else "")
-    return "\n".join(parts)
+    reported = stderr.read_text(errors="replace") if stderr.exists() else ""
+    return reported if rc in CERTAIN_EXITS else f"{reported}\n{events.failure_text()}"
 
 
 def _delta(store: RunStore, run: Run) -> int | None:

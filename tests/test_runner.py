@@ -1,10 +1,13 @@
 import json
 import os
 import shutil
+import signal
 import stat
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from baton import protocol
 from baton.agents import Acpx, AcpxMissing, AgentRegistry, BatonConfig
@@ -142,11 +145,43 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("no such directory", str(raised.exception))
         self.assertFalse((self.store.home / "runs").exists())
 
+    def test_a_hung_agent_is_recorded_as_a_timeout(self):
+        with mock.patch.dict(os.environ, {"FAKE_ACPX_HANG": "1"}), mock.patch("baton.agents.acpx.TIMEOUT_GRACE", 0.2):
+            run = self.runner().start("claude", "do it", cwd=str(self.tmp), timeout=1)
+        self.assertEqual((run.rc, run.kind, run.answer), (3, "timeout", "done"))
+        self.assertTrue(run.session_opened)
+
+    def test_an_interrupt_is_recorded_so_the_run_can_be_handed_off(self):
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
+        acpx = Acpx()
+        timer = threading.Timer(1.5, os.kill, (os.getpid(), signal.SIGINT))
+        timer.start()
+        with mock.patch.dict(os.environ, {"FAKE_ACPX_HANG": "1"}):
+            run = Runner(acpx=acpx, store=self.store).start("claude", "do it", cwd=str(self.tmp))
+        self.assertEqual((run.rc, run.kind, run.answer), (130, "interrupted", "done"))
+        self.assertEqual(self.store.load(run.id)[1].kind, "interrupted")
+
+    def test_a_run_is_on_disk_while_the_agent_works(self):
+        seen = []
+        acpx = Acpx()
+        with mock.patch.object(acpx, "stream", side_effect=lambda *a, **k: seen.append(self.store.load()[1]) or 0):
+            Runner(acpx=acpx, store=self.store).start("claude", "do it", cwd=str(self.tmp))
+        self.assertEqual((seen[0].kind, seen[0].session_opened), ("running", True))
+
+    def test_words_inside_the_work_are_not_a_quota_failure(self):
+        events = self.tmp / "e.ndjson"
+        tool = {"params": {"update": {"sessionUpdate": "tool_call_update", "content": "raise RateLimit('quota')"}}}
+        events.write_text(json.dumps(tool) + "\n")
+        self.assertNotIn("quota", Events(events).failure_text())
+        events.write_text(json.dumps(tool) + "\n" + json.dumps({"error": {"code": -32000, "message": "quota exceeded"}}))
+        self.assertIn("quota exceeded", Events(events).failure_text())
+
     def test_missing_binary_is_a_clean_error(self):
         os.environ["BATON_ACPX"] = str(self.tmp / "nope")
         with self.assertRaises(AcpxMissing) as raised:
             self.runner().start("claude", "do it", cwd=str(self.tmp))
         self.assertIn("not on PATH", str(raised.exception))
+        self.assertFalse((self.store.home / "runs").exists())
 
 
 if __name__ == "__main__":
