@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from ..agents import Acpx, AgentRegistry, BatonConfig
-from ..failures import CERTAIN_EXITS, Failure
+from ..failures import CERTAIN_EXITS, Failure, last_message
 from .events import Events
 from .run import Run
 from .store import RunStore
@@ -68,8 +68,9 @@ class Runner:
         if ensured.returncode != 0:
             run.rc = ensured.returncode
             run.ended = time.time()
-            failure = Failure.classify(run.rc, ensured.stdout + ensured.stderr)
-            run.kind, run.reason = failure.kind, failure.reason
+            output = f"{ensured.stdout}\n{ensured.stderr}"
+            failure = Failure.classify(run.rc, output)
+            run.kind, run.reason = failure.kind, failure.reason or last_message(output)
             self.store.save(run)
             return run
         run.session_opened = True
@@ -94,6 +95,8 @@ class Runner:
         events = Events(directory / "events.ndjson")
         failure = Failure.classify(run.rc, _output(directory, run.rc, events))
         run.kind, run.reason = failure.kind, failure.reason
+        if run.kind == "error":
+            run.reason = last_message(_output(directory, run.rc, events))
         run.usage = events.usage()
         run.answer = events.answer()
         run.usage["delta"] = _delta(self.store, run)

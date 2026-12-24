@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "baton",
-  "version": "2.0.0",
-  "description": "Run a coding agent through acpx, record what happened, and hand the session to another harness when it dies.",
+  "version": "2.1.0",
+  "description": "Run coding agents through acpx, delegate to several at once, and hand a session to another harness when one dies.",
   "author": {
     "name": "Borja Irigoyen",
     "url": "https://github.com/BorjaIP"
@@ -22,9 +22,12 @@
       "runtime": "python",
       "manifest": "plugin.yaml",
       "tools": [
+        "baton_agents",
+        "baton_configure",
         "baton_run",
         "baton_status",
-        "baton_handoff"
+        "baton_handoff",
+        "baton_delegate"
       ]
     }
   }

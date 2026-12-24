@@ -20,7 +20,11 @@ npm i -g acpx
 pipx install git+https://github.com/BorjaIP/baton
 ```
 
-`acpx` needs at least one authenticated agent, and the names baton accepts are acpx's: `claude`, `codex`, `pi`, `gemini`, `cursor` and the rest.
+That is the whole setup. `baton agents` shows what it found: the harness CLIs you have installed
+(`agy`, `claude`, `codex`, `cursor-agent` or `agent`, `gemini`, `pi`, `opencode`, `copilot`, `droid`,
+`kiro`) and any second account kept in its own folder, such as `~/.claude-work` or `~/.codex-2`, which
+becomes the alias `claude-work` or `codex-2`. Each harness needs its own login first. Any other agent
+name goes to `acpx` as it is.
 
 ## Use
 
@@ -34,7 +38,43 @@ baton handoff --to codex --next "run the test suite first"
 what happened: `ok`, `quota`, `auth`, `no-session`, `timeout`, `permission-denied`, `interrupted` or `error`.
 
 `baton handoff` closes the acpx session, exports it, writes `HANDOFF.md` from the archive and starts
-the next agent with it. `--no-launch` writes the handoff and stops before starting the next agent.
+the next agent with it. `--no-launch` writes the handoff and stops there, and `--force` moves a run that
+did not fail.
+
+### Continue when the quota runs out
+
+```bash
+baton run claude --text "..." --fallback claude-work,codex
+baton pool set main claude claude-work codex
+baton run claude --text "..." --pool main
+```
+
+On a quota error the session goes to the next agent through a handoff, and the one that ran out is
+skipped for an hour. Only quota errors do this: a timeout or an auth error stops the run. `--pool auto`
+means every installed harness. `baton pool clear-cooldown` forgets the waits.
+
+### Several agents at once
+
+```bash
+baton delegate --agents claude,codex,cursor --text "find the bug in src/parser.py" --isolate worktree
+baton delegate --item "codex::write the tests" --item "claude::write the docs"
+baton delegate --spec tasks.json --json
+```
+
+Each task is `{agent, prompt, name?, cwd?, model?, timeout?, fallback?, pool?, session?, approve?, worktree?}`.
+Results come back together, in order, and one failure does not stop the rest. `--isolate worktree` gives
+each task a detached worktree of `HEAD` in `../<repo>-worktrees/`. Uncommitted changes are not in it, and
+baton neither merges nor removes it.
+
+### Aliases
+
+```bash
+baton alias set claude-alt claude --env CLAUDE_CONFIG_DIR=~/.claude-alt
+baton alias set fast codex --model gpt-5-mini
+baton run codex@gpt-5 --text "..."
+```
+
+Aliases, pools and `cooldown_seconds` live in `~/.baton/config.json`. Nothing there is required.
 
 ## What the handoff holds
 
@@ -46,24 +86,28 @@ one is in [`examples/HANDOFF.md`](examples/HANDOFF.md).
 
 ## Hermes
 
-The `hermes/` folder is a plugin with three tools: `baton_run`, `baton_status`, `baton_handoff`.
-
 ```bash
 hermes plugins install BorjaIP/baton#hermes
 ```
 
+The plugin uses the library of the installed `baton` command, so do the install above first. It adds
+`baton_agents`, `baton_configure`, `baton_run`, `baton_status`, `baton_handoff` and `baton_delegate`.
+
 ## Layout
 
 ```
-src/baton/agents/    the acpx client: one class, one binary, no knowledge of runs
+src/baton/agents/    the acpx client, harness discovery, aliases, pools and cooldowns; no knowledge of runs
 src/baton/runs/      the run record, its store and the runner that fills it
 src/baton/handoff/   the session archive and the document built from it
 src/baton/protocol.py  what one ACP message means, shared by the archive and the stream
+src/baton/service.py   the one entry point the CLI and the plugin share
+src/baton/failover.py  what happens on a quota error
+src/baton/delegation.py  parallel tasks and their worktrees
 src/baton/cli.py     wiring only: argparse in, services out
-hermes/              the plugin: three tools, no logic of its own, plus plugin.json for other hosts
+hermes/              the plugin: six tools, no logic of its own, plus plugin.json for other hosts
 docs/                the handoff contract, and the standards it was measured against
 examples/            a real HANDOFF.md, empty sections included
-tests/               failures, store, runner, brief and the layout rules
+tests/               one file per module, plus the layout rules
 ```
 
 Each folder answers one word of the product: an agent, a run, a handoff. Nothing crosses sideways,

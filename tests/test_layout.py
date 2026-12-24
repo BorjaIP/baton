@@ -53,6 +53,11 @@ class LayoutTest(unittest.TestCase):
                     with self.subTest(path=str(path.relative_to(ROOT)), target=target):
                         self.assertFalse(target.startswith(rule["to"]), f"{rule['from']} must not import {rule['to']}")
 
+    def test_no_module_docstrings(self):
+        for path in self.python_files():
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertIsNone(ast.get_docstring(ast.parse(path.read_text())))
+
     def test_no_comments(self):
         allowed = ("#!", "# noqa", "# type:", "# fmt:", "# isort:")
         for path in self.python_files():

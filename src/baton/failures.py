@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 QUOTA = (
@@ -49,9 +50,22 @@ class Failure:
         return cls(EXITS.get(rc, "error"))
 
 
+def last_message(output: str) -> str | None:
+    lines = [line.strip() for line in (output or "").splitlines() if line.strip()]
+    for line in reversed(lines):
+        try:
+            error = json.loads(line).get("error")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(error, dict) and error.get("message"):
+            return str(error["message"])[:300]
+    plain = [line for line in lines if not line.startswith("{")]
+    return plain[-1][:300] if plain else None
+
+
 def _line(output: str, tokens: tuple[str, ...]) -> str:
     for line in (output or "").splitlines():
         stripped = line.strip()
         if stripped and any(token in stripped.lower() for token in tokens):
-            return stripped[:300]
+            return last_message(stripped) or stripped[:300]
     return ""

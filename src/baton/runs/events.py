@@ -31,7 +31,9 @@ class Events:
         return [text for text in map(protocol.user_text, self.messages) if text]
 
     def answer(self) -> str | None:
-        chunks = [text for text in map(protocol.agent_text, self.messages) if text]
+        turns = [index for index, message in enumerate(self.messages) if protocol.user_text(message)]
+        turn = self.messages[turns[-1]:] if turns else self.messages
+        chunks = [text for text in map(protocol.agent_text, turn) if text]
         joined = "".join(chunks).strip()
         return joined or None
 
