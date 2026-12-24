@@ -5,3 +5,9 @@ __pycache__/
 .codegraph/
 __pycache__/
 *.pyc
+
+/odd/
+.venv/
+*.egg-info/
+build/
+dist/
