@@ -58,6 +58,14 @@ class IdTest(unittest.TestCase):
         store.dir(first)
         self.assertNotEqual(store.new_id("claude"), first)
 
+    def test_parallel_runs_never_share_an_id(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        store = RunStore(home=Path(tempfile.mkdtemp()))
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            ids = list(pool.map(store.new_id, ["claude"] * 64))
+        self.assertEqual(len(set(ids)), 64)
+
 
 if __name__ == "__main__":
     unittest.main()

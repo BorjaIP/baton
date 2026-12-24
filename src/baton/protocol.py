@@ -38,6 +38,55 @@ def touched_paths(message: Message) -> list[str]:
     return [raw[key] for key in ("file_path", "path", "notebook_path") if isinstance(raw.get(key), str)]
 
 
+MODEL_META_KEYS = (
+    "_claude/model",
+    "model",
+    "modelId",
+    "_codex/model",
+    "_gemini/model",
+    "_antigravity/model",
+)
+
+
+def model_name(message: Message) -> str | None:
+    update = _update(message)
+    for key in ("model", "modelId"):
+        value = update.get(key)
+        if isinstance(value, str) and value:
+            return value
+    meta = update.get("_meta")
+    if isinstance(meta, dict):
+        for key in MODEL_META_KEYS:
+            value = meta.get(key)
+            if isinstance(value, str) and value:
+                return value
+    if update.get("sessionUpdate") == "config_option_update":
+        options = update.get("configOptions")
+        if isinstance(options, list):
+            for item in options:
+                if isinstance(item, dict) and item.get("id") in ("model",) or (
+                    isinstance(item, dict) and item.get("name") == "model"
+                ):
+                    value = item.get("currentValue")
+                    if isinstance(value, str) and value:
+                        return value
+        option = update.get("option") if isinstance(update.get("option"), dict) else update
+        if option.get("id") == "model" or option.get("name") == "model":
+            value = option.get("currentValue") or update.get("currentValue")
+            if isinstance(value, str) and value:
+                return value
+    result = message.get("result")
+    if isinstance(result, dict):
+        if isinstance(result.get("model"), str) and result.get("model"):
+            return result["model"]
+        models = result.get("models")
+        if isinstance(models, dict):
+            current = models.get("currentModelId")
+            if isinstance(current, str) and current:
+                return current
+    return None
+
+
 def usage(message: Message) -> dict | None:
     update = _update(message)
     if update.get("sessionUpdate") != "usage_update":
@@ -47,7 +96,7 @@ def usage(message: Message) -> dict | None:
     if isinstance(cost, dict):
         data["cost"] = cost.get("amount")
         data["currency"] = cost.get("currency")
-    model = (update.get("_meta") or {}).get("_claude/model")
+    model = model_name(message)
     if model:
         data["model"] = model
     return data

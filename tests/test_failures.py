@@ -15,6 +15,37 @@ class FailureTest(unittest.TestCase):
     def test_auth_wins_over_quota_words(self):
         self.assertEqual(Failure.classify(1, "RUNTIME AUTH_REQUIRED Authentication required").kind, "auth")
 
+    def test_quota_wins_over_auth_phrases(self):
+        msg = "You hit your limit on this api key; please log in with another account"
+        failure = Failure.classify(1, msg)
+        self.assertEqual(failure.kind, "quota")
+        self.assertIn("hit your limit", failure.reason or "")
+
+    def test_expanded_quota_tokens(self):
+        for sample in (
+            "RESOURCE_EXHAUSTED: try again later",
+            "Error: resource exhausted",
+            "HTTP 429 Too Many Requests",
+            "status 429 from upstream",
+            "code 429 rate limited",
+            "monthly spend limit reached",
+        ):
+            with self.subTest(sample=sample):
+                self.assertEqual(Failure.classify(1, sample).kind, "quota")
+
+    def test_tightened_auth_tokens(self):
+        for sample in (
+            "invalid api key provided",
+            "missing api key",
+            "401 unauthorized",
+            "not logged in",
+            "please log in to continue",
+            "login required",
+        ):
+            with self.subTest(sample=sample):
+                self.assertEqual(Failure.classify(1, sample).kind, "auth")
+        self.assertEqual(Failure.classify(1, "loading api key from env failed").kind, "error")
+
     def test_timeout(self):
         self.assertEqual(Failure.classify(3, "").kind, "timeout")
 

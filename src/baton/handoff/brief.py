@@ -17,22 +17,22 @@ class Brief:
         self.next_step = next_step
 
     def text(self) -> str:
-        goal = original((self.archive.prompts() or [self.run.prompt])[-1].strip())
-        state = "\n".join(self.archive.answers()[-6:])[-STATE_LIMIT:]
+        goal = self._goal()
+        state = self._state()
         return contract.render(contract.metadata(self.run)) + "\n".join(
             [
                 "# Handoff",
                 "",
                 "## Working on",
                 "",
-                goal or "Unknown: the previous session left no prompt.",
+                goal,
                 "",
                 f"Previous agent: `{self.run.agent}` · session `{self.run.session}` · "
                 f"stopped with `{self.run.kind}` (exit {self.run.rc}).",
                 "",
                 "## State",
                 "",
-                state or "Unknown: the previous session produced no messages.",
+                state,
                 "",
                 "## Pointers",
                 "",
@@ -49,6 +49,40 @@ class Brief:
                 "",
             ]
         )
+
+    def _goal(self) -> str:
+        cleaned: list[str] = []
+        for item in self.archive.prompts():
+            text = original(item)
+            if text and text not in cleaned:
+                cleaned.append(text)
+        if not cleaned and self.run.prompt:
+            text = original(self.run.prompt)
+            if text:
+                cleaned.append(text)
+        if not cleaned:
+            return "Unknown: the previous session left no prompt."
+        if len(cleaned) == 1:
+            return cleaned[0]
+        return f"{cleaned[0]}\n\nLatest turn:\n\n{cleaned[-1]}"
+
+    def _state(self) -> str:
+        answers = self.archive.answers()
+        state = "\n".join(answers[-6:])[-STATE_LIMIT:] if answers else ""
+        if state:
+            return state
+        if self.run.answer:
+            return self.run.answer[-STATE_LIMIT:]
+        tools = self.archive.tool_titles()
+        paths = self.archive.touched_paths()
+        if tools or paths:
+            parts = ["Interrupted during tool execution before producing an assistant message."]
+            if tools:
+                parts.append("Recent tools: " + ", ".join(tools[-5:]))
+            if paths:
+                parts.append("Touched paths: " + ", ".join(paths[:10]))
+            return " ".join(parts)
+        return "Unknown: the previous session produced no messages."
 
     def _pointers(self) -> list[str]:
         git = _git(self.run.cwd)
